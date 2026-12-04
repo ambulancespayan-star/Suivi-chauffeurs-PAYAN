@@ -1,0 +1,2735 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Ambulances PAYAN — Suivi Chauffeurs & Intégration</title>
+  <style>
+    :root {
+      --payan-navy: #071A4A;
+      --payan-blue: #0047AB;
+      --payan-cyan: #00BEFC;
+      --payan-cyan-mid: #0095E8;
+      --payan-cyan-soft: #E0F7FF;
+      --payan-cyan-tint: #F0FAFF;
+      --payan-yellow: #E8FF00;
+      --payan-yellow-soft: #FEFCE8;
+
+      --bg: #EEF6FB;
+      --surface: #FFFFFF;
+      --text: #0F172A;
+      --muted: #5B6B82;
+      --border: #CBE7F7;
+
+      --danger: #DC2626;
+      --danger-soft: #FEF2F2;
+      --success: #15803D;
+      --success-soft: #F0FDF4;
+      --warn: #B45309;
+      --warn-soft: #FFFBEB;
+
+      --radius: 16px;
+      --shadow-card: 0 4px 16px rgba(0, 71, 171, 0.08);
+      --shadow-btn: 0 4px 12px rgba(0, 149, 232, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background:
+        radial-gradient(circle at 85% 0%, rgba(0, 190, 252, 0.22) 0%, transparent 42%),
+        linear-gradient(180deg, #DDF3FF 0%, var(--bg) 240px, var(--bg) 100%);
+      min-height: 100vh;
+      color: var(--text);
+      padding-bottom: calc(48px + env(safe-area-inset-bottom));
+    }
+
+    /* En-tête principal avec identité visuelle Ambulances PAYAN */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: linear-gradient(95deg, var(--payan-navy) 0%, var(--payan-blue) 58%, var(--payan-cyan-mid) 100%);
+      color: #FFFFFF;
+      padding: calc(12px + env(safe-area-inset-top)) 18px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-bottom: 3px solid var(--payan-yellow);
+      box-shadow: 0 3px 0 var(--payan-cyan), 0 8px 22px rgba(7, 26, 74, 0.28);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      background: #FFFFFF;
+      color: var(--payan-navy);
+      border: 2px solid var(--payan-cyan);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: -0.2px;
+      line-height: 1.1;
+    }
+
+    .brand-text h1 span.accent {
+      color: var(--payan-yellow);
+    }
+
+    .brand-text small {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #D8F3FF;
+      margin-top: 3px;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--payan-yellow);
+      box-shadow: 0 0 8px var(--payan-yellow);
+      display: inline-block;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 18px 16px;
+    }
+
+    /* Navigation principale à 3 onglets */
+    .main-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+      background: var(--surface);
+      padding: 6px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
+    }
+
+    @media (max-width: 640px) {
+      .main-tabs { grid-template-columns: 1fr; }
+    }
+
+    .main-tab-btn {
+      border: 2px solid transparent;
+      background: var(--payan-cyan-tint);
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--payan-blue);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .main-tab-btn.active {
+      background: linear-gradient(135deg, var(--payan-navy) 0%, var(--payan-blue) 100%);
+      color: #FFFFFF;
+      border-bottom: 3px solid var(--payan-yellow);
+      box-shadow: 0 2px 0 var(--payan-cyan);
+    }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 820px) {
+      .workspace-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--payan-cyan);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--payan-blue);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title::before {
+      content: "";
+      width: 4px;
+      height: 15px;
+      border-radius: 2px;
+      background: var(--payan-cyan);
+      box-shadow: 2px 0 0 var(--payan-yellow);
+      display: inline-block;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 580px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--payan-navy);
+      margin-bottom: 5px;
+    }
+
+    input[type="text"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #F9FDFF;
+      color: var(--text);
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--payan-cyan);
+      background: #FFFFFF;
+      box-shadow: 0 0 0 3px rgba(0, 190, 252, 0.22);
+    }
+
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--payan-blue) 0%, var(--payan-cyan-mid) 100%);
+      color: #FFFFFF;
+      border-bottom: 3px solid var(--payan-yellow);
+      box-shadow: var(--shadow-btn);
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: #FFFFFF;
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid #FECACA;
+    }
+
+    .btn-outline {
+      background: var(--surface);
+      color: var(--payan-blue);
+      border: 1.5px solid var(--border);
+    }
+
+    .btn-sm {
+      padding: 7px 11px;
+      font-size: 12px;
+      border-radius: 9px;
+    }
+
+    .filter-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .chip {
+      border: 1.5px solid var(--border);
+      background: var(--payan-cyan-tint);
+      color: var(--payan-blue);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .chip.active {
+      background: var(--payan-navy);
+      color: var(--payan-yellow);
+      border-color: var(--payan-navy);
+    }
+
+    /* Bandeau de synthèse factuel des 5 salariés ayant le plus de remarques ouvertes */
+    .top-open-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+    }
+
+    .top-open-card {
+      width: 100%;
+      text-align: left;
+      background: linear-gradient(180deg, #FFFFFF 0%, var(--payan-cyan-tint) 100%);
+      border: 1.5px solid var(--border);
+      border-left: 4px solid var(--danger);
+      border-radius: 12px;
+      padding: 11px 12px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .top-open-card:hover {
+      transform: translateY(-1px);
+      border-color: var(--payan-blue);
+      box-shadow: 0 6px 14px rgba(7, 26, 74, 0.08);
+    }
+
+    .top-open-card.active {
+      background: var(--payan-cyan-soft);
+      border-color: var(--payan-blue);
+      box-shadow: inset 0 0 0 1px var(--payan-blue);
+    }
+
+    .top-open-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .top-open-rank {
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--payan-blue);
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 7px;
+      flex-shrink: 0;
+    }
+
+    .top-open-name {
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--payan-navy);
+      line-height: 1.25;
+      margin-top: 4px;
+    }
+
+    .top-open-breakdown {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .top-open-tag {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px 6px;
+    }
+
+    .driver-list {
+      max-height: 520px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .driver-item {
+      width: 100%;
+      text-align: left;
+      background: #F9FDFF;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      display: block;
+    }
+
+    .driver-item.selected {
+      background: var(--payan-cyan-soft);
+      border-color: var(--payan-blue);
+      box-shadow: inset 4px 0 0 var(--payan-yellow);
+    }
+
+    .driver-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .driver-item-name {
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--payan-navy);
+    }
+
+    .driver-item-sub {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 5px;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .b-neon { background: var(--payan-navy); color: var(--payan-yellow); }
+    .b-cyan { background: var(--payan-cyan-soft); color: var(--payan-blue); border: 1px solid #99E6FF; }
+    .b-ambu { background: #DBEAFE; color: var(--payan-blue); border: 1px solid #93C5FD; }
+    .b-taxi { background: var(--danger-soft); color: var(--danger); border: 1px solid #FECACA; }
+    .b-vsl { background: var(--payan-cyan-soft); color: var(--payan-cyan-mid); border: 1px solid #7DD3FC; }
+    .b-bureau { background: var(--payan-yellow-soft); color: var(--warn); border: 1px solid #FDE047; }
+    .b-ok { background: var(--success-soft); color: var(--success); }
+    .b-warn { background: var(--warn-soft); color: var(--warn); }
+    .b-open { background: var(--danger-soft); color: var(--danger); }
+
+    .point-box {
+      background: linear-gradient(120deg, var(--payan-cyan-tint) 0%, #FFFFFF 100%);
+      border: 1.5px solid var(--payan-cyan);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .point-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .point-header h3 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--payan-navy);
+    }
+
+    .point-meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+      font-weight: 700;
+    }
+
+    .cat-mini-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 580px) {
+      .cat-mini-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .cat-mini {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .cat-mini strong {
+      display: block;
+      font-size: 16px;
+      color: var(--payan-navy);
+      margin-top: 2px;
+    }
+
+    .cmt-card {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--payan-cyan-mid);
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: #FFFFFF;
+      margin-bottom: 8px;
+    }
+
+    .cmt-card.open {
+      border-left-color: var(--danger);
+    }
+
+    .cmt-card.resolved {
+      border-left-color: var(--success);
+      opacity: 0.85;
+    }
+
+    .cmt-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .cmt-text {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 8px;
+      white-space: pre-line;
+    }
+
+    .cmt-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: var(--payan-cyan-tint);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .check-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--payan-blue);
+      cursor: pointer;
+    }
+
+    .check-row-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      flex: 1;
+      min-width: 180px;
+      cursor: pointer;
+    }
+
+    .check-row-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Sous-onglets au sein de la fiche du chauffeur sélectionné */
+    .driver-subtabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+      background: var(--payan-cyan-tint);
+      padding: 5px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .driver-subtab-btn {
+      border: 1.5px solid transparent;
+      background: transparent;
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--payan-blue);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.14s ease;
+    }
+
+    .driver-subtab-btn.active {
+      background: var(--payan-navy);
+      color: var(--payan-yellow);
+      border-color: var(--payan-navy);
+      box-shadow: 0 2px 6px rgba(7, 26, 74, 0.16);
+    }
+
+    .abs-card {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--warn);
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: #FFFFFF;
+      margin-bottom: 8px;
+    }
+
+    .abs-card.closed {
+      border-left-color: var(--success);
+      opacity: 0.85;
+    }
+
+    .check-edit-inline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      flex-wrap: wrap;
+    }
+
+    .check-edit-inline input[type="text"] {
+      flex: 1;
+      min-width: 200px;
+      padding: 7px 10px;
+      font-size: 13px;
+      border-radius: 9px;
+      background: #FFFFFF;
+    }
+
+    .checklist-add-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .checklist-add-bar input[type="text"] {
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .roster-manage-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #F9FDFF;
+      border: 1.5px solid var(--border);
+      margin-bottom: 8px;
+    }
+
+    .edit-box {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--payan-cyan-tint);
+      border: 1.5px solid var(--payan-blue);
+      margin-bottom: 12px;
+    }
+
+    .hidden { display: none !important; }
+
+    .empty {
+      text-align: center;
+      padding: 20px 12px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--payan-navy);
+      color: #FFFFFF;
+      border-bottom: 3px solid var(--payan-yellow);
+      padding: 11px 18px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 800;
+      z-index: 200;
+      opacity: 0;
+      transition: all 0.22s ease;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <!-- Barre supérieure avec identité visuelle PAYAN -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">PAYAN</div>
+      <div class="brand-text">
+        <h1>Ambulances <span class="accent">PAYAN</span></h1>
+        <small><span class="live-dot"></span> Suivi Chauffeurs & Intégration</small>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="badge b-neon" id="accessStatusBadge">ACCÈS DIRECT</span>
+      <button type="button" class="btn btn-outline btn-sm" onclick="manualSyncNow()">🔄 Synchro</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Navigation principale à 3 onglets -->
+    <div class="main-tabs">
+      <button type="button" class="main-tab-btn active" id="tabDailyBtn" onclick="switchMainTab('daily')">
+        📋 Suivi Quotidien & Remarques
+      </button>
+      <button type="button" class="main-tab-btn" id="tabRosterBtn" onclick="switchMainTab('roster')">
+        👥 Ajouter / Supprimer Chauffeur
+      </button>
+      <button type="button" class="main-tab-btn" id="tabOnboardBtn" onclick="switchMainTab('onboard')">
+        🗝️ Intégration & Remise Clés
+      </button>
+    </div>
+
+    <!-- ================= ONGLET 1 : SUIVI QUOTIDIEN ================= -->
+    <section id="dailySection">
+      <!-- Bandeau de synthèse factuel des 5 salariés avec le plus de remarques ouvertes -->
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">📊 Synthèse des remarques ouvertes (Top 5)</h2>
+          <span class="badge b-cyan">REMARQUES OUVERTES</span>
+        </div>
+        <div id="topOpenRemarksBanner"></div>
+      </div>
+
+      <div class="workspace-grid">
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Salariés (<span id="rosterCountLbl">0</span>)</h2>
+              <span class="badge b-cyan">EFFECTIF</span>
+            </div>
+
+            <div class="field">
+              <input type="text" id="driverSearchInput" placeholder="Rechercher nom, alias, diplôme..." oninput="renderDriverRoster()" />
+            </div>
+
+            <div class="filter-chips">
+              <button type="button" class="chip active" id="chipAll" onclick="setDriverFilter('all', this)">Tous</button>
+              <button type="button" class="chip" id="chipAmbu" onclick="setDriverFilter('Ambulancier', this)">🚑 Ambulancier</button>
+              <button type="button" class="chip" id="chipTaxi" onclick="setDriverFilter('Taxi', this)">🚕 Taxi</button>
+              <button type="button" class="chip" id="chipVsl" onclick="setDriverFilter('VSL', this)">🚐 VSL</button>
+              <button type="button" class="chip" id="chipBureau" onclick="setDriverFilter('Bureau', this)">🏢 Bureau</button>
+              <button type="button" class="chip" id="chipAlerts" onclick="setDriverFilter('alerts', this)">⚠️</button>
+            </div>
+
+            <div class="driver-list" id="driverRosterList"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div id="driverPointBox"></div>
+            <div id="driverEditorBox"></div>
+
+            <!-- Sous-onglets de la fiche chauffeur : Remarques ou Absences -->
+            <div class="driver-subtabs" role="tablist">
+              <button type="button" class="driver-subtab-btn active" id="subtabRemarksBtn" onclick="switchDriverSubTab('remarks')">
+                ✏️ Remarques (<span id="subtabRemarksCount">0</span>)
+              </button>
+              <button type="button" class="driver-subtab-btn" id="subtabAbsencesBtn" onclick="switchDriverSubTab('absences')">
+                🗓️ Absences (<span id="subtabAbsencesCount">0</span>)
+              </button>
+            </div>
+
+            <!-- Sous-vue Remarques du chauffeur -->
+            <div id="driverRemarksPanel">
+              <div class="card-head" style="margin-top:4px;">
+                <h2 class="card-title">✏️ Noter une remarque / doléance / incident</h2>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label>Catégorie</label>
+                  <select id="cmtCategory">
+                    <option value="Doléance">💬 Doléance</option>
+                    <option value="Accrochage">💥 Accrochage</option>
+                    <option value="Retard / Planning">⏰ Retard / Planning</option>
+                    <option value="Comportement">📌 Comportement</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Date</label>
+                  <input type="date" id="cmtDate" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Remarque / Détail *</label>
+                <textarea id="cmtText" placeholder="Ex: Demande de planning, accrochage léger, retard du matin..."></textarea>
+              </div>
+
+              <button type="button" class="btn btn-primary" style="width:100%;" onclick="addComment()">
+                ➕ Enregistrer la remarque
+              </button>
+            </div>
+
+            <!-- Sous-vue Absences du chauffeur -->
+            <div id="driverAbsencesPanel" class="hidden">
+              <div class="card-head" style="margin-top:4px;">
+                <h2 class="card-title">🗓️ Déclarer une absence chauffeur</h2>
+                <span class="badge b-warn">ABSENCES</span>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label>Motif d'absence</label>
+                  <select id="absReason">
+                    <option value="Maladie / Arrêt">🩺 Maladie / Arrêt</option>
+                    <option value="Congés payés">🌴 Congés payés</option>
+                    <option value="Absence injustifiée">⚠️ Absence injustifiée</option>
+                    <option value="Événement familial / Autre">📌 Événement familial / Autre</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Statut</label>
+                  <select id="absJustified">
+                    <option value="En cours">⏳ En cours</option>
+                    <option value="Justifiée">✓ Justifiée</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label>Date de début *</label>
+                  <input type="date" id="absStartDate" onchange="syncAbsEndDateMin()" />
+                </div>
+                <div class="field">
+                  <label>Date de fin *</label>
+                  <input type="date" id="absEndDate" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Précisions / Commentaire (optionnel)</label>
+                <textarea id="absNote" placeholder="Ex: Arrêt prolongé, justificatif transmis, remplacement assuré..."></textarea>
+              </div>
+
+              <button type="button" class="btn btn-primary" style="width:100%;" onclick="addAbsence()">
+                ➕ Enregistrer l'absence
+              </button>
+            </div>
+          </div>
+
+          <div class="card" id="remarksHistoryCard">
+            <div class="card-head">
+              <h2 class="card-title">🗂️ Historique des remarques</h2>
+              <div class="filter-chips" style="margin-bottom:0;">
+                <button type="button" class="chip active" id="cmtOpenBtn" onclick="setCommentFilter('open', this)">Ouvertes</button>
+                <button type="button" class="chip" id="cmtResolvedBtn" onclick="setCommentFilter('resolved', this)">Traitées</button>
+                <button type="button" class="chip" id="cmtAllBtn" onclick="setCommentFilter('all', this)">Toutes</button>
+              </div>
+            </div>
+            <div id="commentsFeed"></div>
+          </div>
+
+          <div class="card hidden" id="absencesHistoryCard">
+            <div class="card-head">
+              <h2 class="card-title">🗓️ Historique des absences</h2>
+              <div class="filter-chips" style="margin-bottom:0;">
+                <button type="button" class="chip active" id="absAllBtn" onclick="setAbsenceFilter('all', this)">Toutes</button>
+                <button type="button" class="chip" id="absOpenBtn" onclick="setAbsenceFilter('open', this)">En cours</button>
+                <button type="button" class="chip" id="absClosedBtn" onclick="setAbsenceFilter('closed', this)">Clôturées</button>
+              </div>
+            </div>
+            <div id="absencesFeed"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ONGLET 2 : AJOUTER / SUPPRIMER CHAUFFEUR ================= -->
+    <section id="rosterSection" class="hidden">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">➕ Ajouter un chauffeur / salarié</h2>
+          <span class="badge b-cyan">EFFECTIF</span>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Nom et prénom *</label>
+            <input type="text" id="newDrvName" placeholder="Ex: DUPONT Thomas" />
+          </div>
+          <div class="field">
+            <label>Alias (optionnel)</label>
+            <input type="text" id="newDrvAlias" placeholder="Ex: TDU" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Diplôme / Poste</label>
+            <select id="newDrvRole">
+              <option value="Ambulancier">Ambulancier (DEA / AUX / AMB / AUX)</option>
+              <option value="Taxi">Taxi</option>
+              <option value="VSL">VSL</option>
+              <option value="Bureau">Bureau</option>
+              <option value="DEA">DEA</option>
+              <option value="AUX">AUX</option>
+              <option value="AMB / AUX">AMB / AUX</option>
+              <option value="TAXI">TAXI</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Date de début de contrat</label>
+            <input type="date" id="newDrvStart" />
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" style="width:100%;" onclick="addDriver()">
+          ➕ Ajouter le chauffeur
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">🗑️ Liste des chauffeurs (<span id="manageRosterCount">0</span>)</h2>
+          <input type="text" id="manageRosterSearch" style="max-width:260px;" placeholder="Rechercher..." oninput="renderRosterManage()" />
+        </div>
+        <div id="rosterManageList"></div>
+      </div>
+    </section>
+
+    <!-- ================= ONGLET 3 : INTÉGRATION ================= -->
+    <section id="onboardSection" class="hidden">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">🗝️ Intégration & remise clés / badges</h2>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="resetOnboardingTemplate()">
+              ↺ Checklist modèle
+            </button>
+            <span class="badge b-cyan">ARRIVÉE</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Sélectionner un salarié</label>
+          <select id="onboardDriverSelect" onchange="selectDriver(this.value)"></select>
+        </div>
+      </div>
+
+      <div id="onboardDetailCard"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- SDK officiel Supabase pour synchroniser les données en ligne -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // Paramètres de connexion à votre projet Supabase "Suivi chauffeurs Payan"
+    const SUPABASE_URL = "https://dcsjsaergloocamitnre.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_tYvL4pfQ6gFME1o5pac_bg_7og5vCL-";
+
+    const hasSupabaseConfig =
+      SUPABASE_URL.startsWith("https://") &&
+      Boolean(SUPABASE_ANON_KEY) &&
+      !SUPABASE_ANON_KEY.includes("COLLEZ_ICI");
+
+    // Client REST léger compatible avec les clés publishable (sb_publishable_...) et anon (eyJ...)
+    function createRestSupabaseClient(url, apiKey) {
+      const baseRestUrl = `${url.replace(/\/+$/, "")}/rest/v1`;
+      const baseHeaders = {
+        apikey: apiKey,
+        "Content-Type": "application/json"
+      };
+      // N'envoie Authorization: Bearer que si la clé est un jeton JWT (eyJ...) afin d'éviter un rejet sur sb_publishable_...
+      if (String(apiKey || "").startsWith("eyJ")) {
+        baseHeaders.Authorization = `Bearer ${apiKey}`;
+      }
+
+      function buildQuery(table) {
+        const filters = [];
+        let orderClause = "";
+        let selectColumns = "*";
+        let headOnly = false;
+        let preferHeader = "";
+
+        const api = {
+          select(cols = "*", opts = {}) {
+            selectColumns = cols || "*";
+            headOnly = Boolean(opts && opts.head);
+            return api;
+          },
+          order(col, opts = {}) {
+            const asc = opts && typeof opts.ascending === "boolean" ? opts.ascending : true;
+            orderClause = `order=${encodeURIComponent(col)}.${asc ? "asc" : "desc"}`;
+            return api;
+          },
+          in(col, values) {
+            const list = Array.isArray(values) ? values : [];
+            if (list.length) {
+              const encoded = list.map(v => `"${String(v).replace(/"/g, '\\"')}"`).join(",");
+              filters.push(`${encodeURIComponent(col)}=in.(${encoded})`);
+            }
+            return api;
+          },
+          upsert(rows, opts = {}) {
+            const onConflict = opts && opts.onConflict ? encodeURIComponent(opts.onConflict) : "";
+            preferHeader = `resolution=merge-duplicates${onConflict ? "" : ""},return=representation`;
+            const qs = onConflict ? `?on_conflict=${onConflict}` : "";
+            return executeRequest("POST", `${baseRestUrl}/${encodeURIComponent(table)}${qs}`, rows, preferHeader);
+          },
+          delete() {
+            preferHeader = "return=representation";
+            return api;
+          },
+          then(resolve, reject) {
+            const isDelete = preferHeader === "return=representation";
+            const params = [];
+            if (!isDelete && selectColumns) {
+              params.push(`select=${encodeURIComponent(selectColumns)}`);
+            }
+            filters.forEach(f => params.push(f));
+            if (orderClause) params.push(orderClause);
+            const qs = params.length ? `?${params.join("&")}` : "";
+            return executeRequest(
+              isDelete ? "DELETE" : "GET",
+              `${baseRestUrl}/${encodeURIComponent(table)}${qs}`,
+              null,
+              headOnly ? "count=exact" : preferHeader
+            ).then(resolve, reject);
+          }
+        };
+
+        return api;
+      }
+
+      async function executeRequest(method, fullUrl, bodyObj, preferVal) {
+        try {
+          const headers = { ...baseHeaders };
+          if (preferVal) headers.Prefer = preferVal;
+          const res = await fetch(fullUrl, {
+            method,
+            headers,
+            body: bodyObj != null ? JSON.stringify(bodyObj) : undefined
+          });
+          const text = await res.text();
+          let parsed = null;
+          if (text) {
+            try {
+              parsed = JSON.parse(text);
+            } catch (e) {
+              parsed = text;
+            }
+          }
+          if (!res.ok) {
+            const errMsg =
+              (parsed && typeof parsed === "object" && (parsed.message || parsed.error || parsed.hint)) ||
+              `HTTP ${res.status}`;
+            return { data: null, error: { message: `${errMsg} (code ${res.status})`, status: res.status } };
+          }
+          return { data: Array.isArray(parsed) ? parsed : (parsed ? [parsed] : []), error: null };
+        } catch (err) {
+          return { data: null, error: { message: err && err.message ? err.message : "Erreur réseau" } };
+        }
+      }
+
+      return {
+        from(table) {
+          return buildQuery(table);
+        },
+        channel() {
+          return null;
+        }
+      };
+    }
+
+    function initSupabaseClient() {
+      if (!hasSupabaseConfig) return null;
+      if (SUPABASE_ANON_KEY.startsWith("sb_publishable_")) {
+        return createRestSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      }
+      if (window.supabase && typeof window.supabase.createClient === "function") {
+        try {
+          return window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        } catch (e) {
+          return createRestSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        }
+      }
+      return createRestSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
+
+    const sbClient = initSupabaseClient();
+
+    // Clé de stockage local pour persister l'effectif, les remarques, la checklist et l'intégration
+    const STORAGE_KEY = "payan_chauffeurs_suivi_v2";
+
+    // Étapes modèles de la checklist d'arrivée et de remise des équipements
+    const DEFAULT_ONBOARD_ITEMS = [
+      { id: "cles", label: "Remise des clés (locaux & véhicules)" },
+      { id: "alarme", label: "Code alarme & badge d'accès" },
+      { id: "carburant", label: "Carte carburant / badge lavage" },
+      { id: "tenue", label: "Tenue professionnelle & EPI" },
+      { id: "rh", label: "Documents RH & contrat / mutuelle" },
+      { id: "consignes", label: "Consignes d'exploitation & matériel" }
+    ];
+
+    // Normalise une liste d'étapes (compatibilité ancien format [id, label] et nouvel objet { id, label })
+    function normalizeChecklistItems(rawItems) {
+      const source = Array.isArray(rawItems) && rawItems.length ? rawItems : DEFAULT_ONBOARD_ITEMS;
+      const seen = new Set();
+      return source
+        .map((entry, idx) => {
+          if (Array.isArray(entry)) {
+            const id = String(entry[0] || `step_${idx + 1}`).trim();
+            const label = String(entry[1] || "").trim();
+            return label ? { id, label } : null;
+          }
+          if (entry && typeof entry === "object") {
+            const id = String(entry.id || `step_${idx + 1}`).trim();
+            const label = String(entry.label || "").trim();
+            return label ? { id, label } : null;
+          }
+          return null;
+        })
+        .filter(item => {
+          if (!item) return false;
+          if (seen.has(item.id)) {
+            item.id = `${item.id}_${Math.random().toString(36).slice(2, 6)}`;
+          }
+          seen.add(item.id);
+          return true;
+        });
+    }
+
+    // Assure la compatibilité de l'objet onboarding d'un salarié avec la checklist active
+    function normalizeDriverOnboarding(drv, checklist) {
+      const steps = checklist || getChecklistItems();
+      const rawOb = (drv && drv.onboarding && typeof drv.onboarding === "object") ? drv.onboarding : {};
+      const items = (rawOb.items && typeof rawOb.items === "object") ? { ...rawOb.items } : {};
+
+      DEFAULT_ONBOARD_ITEMS.forEach(defStep => {
+        if (typeof rawOb[defStep.id] === "boolean" && typeof items[defStep.id] !== "boolean") {
+          items[defStep.id] = rawOb[defStep.id];
+        }
+      });
+
+      steps.forEach(step => {
+        if (typeof items[step.id] !== "boolean") {
+          items[step.id] = false;
+        }
+      });
+
+      return {
+        items,
+        note: typeof rawOb.note === "string" ? rawOb.note : ""
+      };
+    }
+
+    // Retourne la liste normalisée des étapes de checklist d'intégration actives
+    function getChecklistItems() {
+      const normalized = normalizeChecklistItems(state.checklistItems);
+      state.checklistItems = normalized;
+      return normalized;
+    }
+
+    // Génère la liste initiale des salariés et de leur checklist d'intégration
+    function buildDefaultDrivers() {
+      const seed = [
+        ["CTA", "TATON Corinne", "AMB / AUX", "CDI"],
+        ["JFO", "FOURNIER Jennyfer", "AMB / AUX", "CDI"],
+        ["MFAY", "FAYAT Matthias", "AMB / AUX", "CDI"],
+        ["MKE", "KERMARREC Mathis", "AMB / AUX", "CDI"],
+        ["JFL", "FLAMENT Justine", "AMB / AUX", "CDI"],
+        ["RCA", "CAZORLA Roxanne", "AMB / AUX", "CDI"],
+        ["LFO", "FOLLETETE Laurent", "AMB / AUX", "CDI"],
+        ["SPL", "PLANTA Stephane", "AMB / AUX", "CDI"],
+        ["FPI", "PIAT Franck", "AMB / AUX", "CDI"],
+        ["JBE", "BELLIER Jonathan", "AMB / AUX", "CDI"],
+        ["RBI", "BILLARD Roxy", "AMB / AUX", "CDI"],
+        ["CBR", "BRIATTE Cynthia", "AMB / AUX", "CDI"],
+        ["LMR", "MIRABEL Laurence", "AUX", "CDI"],
+        ["MSU", "SUGRANAS Mathieu", "AUX", "CDI"],
+        ["VLA", "LAUVERGNAS Valerie", "AUX", "CDI"],
+        ["", "FERAUD Louis", "AUX", "CDI"],
+        ["", "GOMEZ Sandrine", "DEA", "CDI"],
+        ["", "PARMENTIER Isabelle", "DEA", "CDI"],
+        ["", "KOZLOWSKI Myriam", "DEA", "CDI"],
+        ["", "LAMY Philippe", "DEA", "CDI"],
+        ["", "PICHAUD Laetitia", "DEA", "CDI"],
+        ["MME", "MESSIN Marjorie", "DEA", "CDI"],
+        ["SJE", "JEUX Sylvain", "DEA", "CDI"],
+        ["CMA", "MATEU Catherine", "DEA", "CDI"],
+        ["MFE", "FERAUD Manon", "DEA", "CDI"],
+        ["JDI", "DICHTEL Jérôme", "DEA", "CDI"],
+        ["CDE", "DELOBEL Corentin", "DEA", "CDI"],
+        ["FDE", "DEL CASTILLO Jean Fabien", "DEA", "CDI"],
+        ["LBE", "BERTHOLIN Lucas", "DEA", "CDI"],
+        ["RCO", "COSTECHAREYRE Remy", "DEA", "CDI"],
+        ["LBO", "BOUHAMDANI Linda", "DEA", "CDI"],
+        ["GCO", "COLOMBAN Guillaume", "DEA", "CDI"],
+        ["SFE", "FEREYRE Simon", "DEA / AMB / TAXI", "CDI"],
+        ["ACO", "COMBEDIMANCHE Alexis", "DEA / TAXI", "CDI"],
+        ["MBL", "BLAIZAC Michel", "TAXI", "CDI"],
+        ["FBO", "BOUVET Fréderic", "TAXI", "CDI"],
+        ["NEL", "EL HANI Nadia", "TAXI", "CDI"],
+        ["SMO", "MOUNIER Stephanie", "TAXI", "CDI"],
+        ["PCO", "CORDEIL Patricia", "TAXI", "CDI"],
+        ["DLE", "LESIEUR Damien", "TAXI", "CDI"],
+        ["RCOL", "COULOMB Renan", "TAXI", "CDI"],
+        ["JOC", "CASALS Joan", "TAXI", "CDI"],
+        ["CAU", "AUNAVE Catherine", "TAXI", "CDI"],
+        ["NN", "Ninou'nou — Garde d'enfant à domicile", "AMB / AUX", "CDI"]
+      ];
+
+      return seed.map(([alias, nom, role, contract], idx) => {
+        const isRecent = idx >= 40;
+        const items = {};
+        DEFAULT_ONBOARD_ITEMS.forEach(step => {
+          items[step.id] = !isRecent;
+        });
+        return {
+          id: "drv_" + (idx + 1),
+          alias,
+          nom,
+          role,
+          contract,
+          startDate: "2024-01-01",
+          onboarding: {
+            items,
+            note: isRecent ? "Intégration & consignes à vérifier." : ""
+          }
+        };
+      });
+    }
+
+    // Génère un exemple initial de remarque
+    function buildDefaultComments() {
+      const today = new Date().toISOString().slice(0, 10);
+      return [
+        {
+          id: "cmt_1",
+          driverId: "drv_44",
+          category: "Doléance",
+          date: today,
+          text: "Suivi quotidien et organisation des transmissions à valider.",
+          resolved: false
+        }
+      ];
+    }
+
+    // Génère la liste initiale des absences (vide par défaut)
+    function buildDefaultAbsences() {
+      return [];
+    }
+
+    // Normalise les anciens libellés de catégories de remarques
+    function normalizeRemarkCategory(cat) {
+      const raw = String(cat || "").trim();
+      if (raw === "Comportement / Suivi") return "Comportement";
+      if (raw === "Accrochage / Incident") return "Accrochage";
+      return raw || "Doléance";
+    }
+
+    let state = {
+      drivers: [],
+      comments: [],
+      absences: [],
+      checklistItems: DEFAULT_ONBOARD_ITEMS.map(item => ({ ...item })),
+      selectedDriverId: "",
+      editingDriverId: null,
+      editingChecklistId: null,
+      driverFilter: "all",
+      driverSubTab: "remarks",
+      commentFilter: "open",
+      absenceFilter: "all",
+      mainTab: "daily"
+    };
+
+    // Détermine si un poste correspond au pôle Bureau
+    function isBureauRole(role) {
+      const norm = String(role || "").trim().toUpperCase().replace(/\s+/g, " ");
+      if (!norm) return false;
+      return norm.includes("BUREAU") || norm.includes("ADMIN") || norm.includes("SECRE") || norm.includes("REGUL");
+    }
+
+    // Détermine si un poste correspond au pôle VSL
+    function isVslRole(role) {
+      const norm = String(role || "").trim().toUpperCase().replace(/\s+/g, " ");
+      if (!norm) return false;
+      return norm === "VSL" || norm.includes("VSL");
+    }
+
+    // Détermine si un poste correspond au pôle Ambulancier (par défaut hors Taxi / VSL / Bureau)
+    function isAmbulancierRole(role) {
+      const norm = String(role || "").trim().toUpperCase().replace(/\s+/g, " ");
+      if (!norm) return true;
+      if (isBureauRole(norm) || isVslRole(norm) || norm.includes("TAXI")) return false;
+      return ["AMBULANCIER", "DEA", "AUX", "AMB / AUX", "AMB"].includes(norm) || norm.includes("AMB");
+    }
+
+    // Retourne la catégorie principale (Ambulancier, Taxi, VSL ou Bureau)
+    function normalizeCategoryLabel(role) {
+      if (isBureauRole(role)) return "Bureau";
+      if (isVslRole(role)) return "VSL";
+      return isAmbulancierRole(role) ? "Ambulancier" : "Taxi";
+    }
+
+    // Charge les données depuis localStorage et normalise la structure
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (saved && Array.isArray(saved.drivers) && saved.drivers.length) {
+          state = {
+            ...state,
+            ...saved,
+            comments: Array.isArray(saved.comments) ? saved.comments : [],
+            absences: Array.isArray(saved.absences) ? saved.absences : [],
+            checklistItems: normalizeChecklistItems(saved.checklistItems)
+          };
+          state.drivers = state.drivers.map(d => ({
+            ...d,
+            onboarding: normalizeDriverOnboarding(d, state.checklistItems)
+          }));
+          state.comments = state.comments.map(c => ({
+            ...c,
+            category: normalizeRemarkCategory(c.category)
+          }));
+          if (!state.selectedDriverId || !state.drivers.some(d => d.id === state.selectedDriverId)) {
+            state.selectedDriverId = state.drivers[0].id;
+          }
+          return;
+        }
+      } catch (e) {
+        // Repli sur les données initiales en cas d'erreur de lecture locale
+      }
+      state.checklistItems = DEFAULT_ONBOARD_ITEMS.map(item => ({ ...item }));
+      state.drivers = buildDefaultDrivers();
+      state.comments = buildDefaultComments();
+      state.absences = buildDefaultAbsences();
+      state.selectedDriverId = state.drivers[0].id;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    // Met à jour le badge d'état de synchronisation dans l'en-tête
+    function updateSyncBadge(label) {
+      const badge = document.getElementById("accessStatusBadge");
+      if (badge) badge.textContent = label;
+    }
+
+    let realtimeChannel = null;
+    let realtimeReloadTimer = null;
+    let syncPollTimer = null;
+    let isSyncInFlight = false;
+    let lastLocalMutationAt = 0;
+
+    // Déclenche un rechargement léger depuis Supabase lorsqu'un autre appareil modifie une table
+    function scheduleRealtimeRefresh() {
+      if (!sbClient) return;
+      if (Date.now() - lastLocalMutationAt < 900) return;
+      clearTimeout(realtimeReloadTimer);
+      realtimeReloadTimer = setTimeout(() => {
+        loadRemoteOrLocalState({ fromRealtime: true }).catch(err => {
+          console.error("Erreur rafraîchissement temps réel :", err);
+        });
+      }, 220);
+    }
+
+    // Démarre une vérification régulière toutes les 2 secondes pour synchroniser les écrans ouverts
+    function startLivePolling() {
+      if (!sbClient || syncPollTimer) return;
+      syncPollTimer = setInterval(() => {
+        if (document.hidden) return;
+        scheduleRealtimeRefresh();
+      }, 2000);
+    }
+
+    // Force une synchronisation immédiate (pousse les modifications locales puis recharge Supabase)
+    async function manualSyncNow() {
+      if (!sbClient) {
+        renderAll();
+        toast("Mode local actif");
+        return;
+      }
+      updateSyncBadge("SYNCHRO...");
+      try {
+        await syncToSupabase();
+        await loadRemoteOrLocalState({ fromRealtime: true });
+        toast("Données synchronisées");
+      } catch (err) {
+        console.error("Erreur synchro manuelle :", err);
+        updateSyncBadge("ERREUR CLOUD");
+        toast("Erreur de synchronisation");
+      }
+    }
+
+    // Active l'abonnement Supabase Realtime pour recevoir les changements en direct sur tous les appareils
+    function subscribeToSupabaseRealtime() {
+      startLivePolling();
+      if (!sbClient || realtimeChannel) return;
+      try {
+        realtimeChannel = sbClient
+          .channel("payan_live_sync")
+          .on("postgres_changes", { event: "*", schema: "public", table: "drivers" }, scheduleRealtimeRefresh)
+          .on("postgres_changes", { event: "*", schema: "public", table: "comments" }, scheduleRealtimeRefresh)
+          .on("postgres_changes", { event: "*", schema: "public", table: "absences" }, scheduleRealtimeRefresh)
+          .on("postgres_changes", { event: "*", schema: "public", table: "onboarding_checklist" }, scheduleRealtimeRefresh)
+          .subscribe(status => {
+            if (status === "SUBSCRIBED") {
+              updateSyncBadge("SUPABASE LIVE");
+            }
+          });
+      } catch (err) {
+        console.error("Abonnement Realtime impossible :", err);
+      }
+    }
+
+    // Pousse l'état courant vers les 4 tables Supabase et supprime les lignes retirées
+    async function syncToSupabase() {
+      if (!sbClient) return;
+
+      const steps = getChecklistItems();
+      const checklistRows = steps.map((step, index) => ({
+        id: step.id,
+        label: step.label,
+        position: index
+      }));
+
+      const driverRows = state.drivers.map(d => ({
+        id: d.id,
+        alias: d.alias || "",
+        nom: d.nom,
+        role: d.role || "Ambulancier",
+        contract: d.contract || "CDI",
+        start_date: d.startDate || null,
+        onboarding: normalizeDriverOnboarding(d, steps)
+      }));
+
+      const validDriverIds = new Set(driverRows.map(d => d.id));
+
+      const commentRows = state.comments
+        .filter(c => validDriverIds.has(c.driverId))
+        .map(c => ({
+          id: c.id,
+          driver_id: c.driverId,
+          category: normalizeRemarkCategory(c.category),
+          date: c.date,
+          text: c.text,
+          resolved: Boolean(c.resolved)
+        }));
+
+      const absenceRows = state.absences
+        .filter(a => validDriverIds.has(a.driverId))
+        .map(a => ({
+          id: a.id,
+          driver_id: a.driverId,
+          reason: a.reason || "Maladie / Arrêt",
+          justified: Boolean(a.justified),
+          start_date: a.startDate,
+          end_date: a.endDate,
+          note: a.note || "",
+          closed: Boolean(a.closed)
+        }));
+
+      // Supprime dans Supabase les lignes qui ont été supprimées localement
+      const [existingChk, existingDrv, existingCmt, existingAbs] = await Promise.all([
+        sbClient.from("onboarding_checklist").select("id"),
+        sbClient.from("drivers").select("id"),
+        sbClient.from("comments").select("id"),
+        sbClient.from("absences").select("id")
+      ]);
+
+      const activeChkIds = new Set(checklistRows.map(r => r.id));
+      const activeDrvIds = new Set(driverRows.map(r => r.id));
+      const activeCmtIds = new Set(commentRows.map(r => r.id));
+      const activeAbsIds = new Set(absenceRows.map(r => r.id));
+
+      const deletedChkIds = (existingChk.data || []).map(r => r.id).filter(id => !activeChkIds.has(id));
+      const deletedDrvIds = (existingDrv.data || []).map(r => r.id).filter(id => !activeDrvIds.has(id));
+      const deletedCmtIds = (existingCmt.data || []).map(r => r.id).filter(id => !activeCmtIds.has(id));
+      const deletedAbsIds = (existingAbs.data || []).map(r => r.id).filter(id => !activeAbsIds.has(id));
+
+      if (deletedCmtIds.length) {
+        const res = await sbClient.from("comments").delete().in("id", deletedCmtIds);
+        if (res && res.error) throw res.error;
+      }
+      if (deletedAbsIds.length) {
+        const res = await sbClient.from("absences").delete().in("id", deletedAbsIds);
+        if (res && res.error) throw res.error;
+      }
+      if (deletedDrvIds.length) {
+        const res = await sbClient.from("drivers").delete().in("id", deletedDrvIds);
+        if (res && res.error) throw res.error;
+      }
+      if (deletedChkIds.length) {
+        const res = await sbClient.from("onboarding_checklist").delete().in("id", deletedChkIds);
+        if (res && res.error) throw res.error;
+      }
+
+      if (checklistRows.length) {
+        const res = await sbClient.from("onboarding_checklist").upsert(checklistRows, { onConflict: "id" });
+        if (res && res.error) throw res.error;
+      }
+      if (driverRows.length) {
+        const res = await sbClient.from("drivers").upsert(driverRows, { onConflict: "id" });
+        if (res && res.error) throw res.error;
+      }
+      if (commentRows.length) {
+        const res = await sbClient.from("comments").upsert(commentRows, { onConflict: "id" });
+        if (res && res.error) throw res.error;
+      }
+      if (absenceRows.length) {
+        const res = await sbClient.from("absences").upsert(absenceRows, { onConflict: "id" });
+        if (res && res.error) throw res.error;
+      }
+
+      updateSyncBadge(realtimeChannel ? "SUPABASE LIVE" : "SUPABASE OK");
+    }
+
+    // Charge les données depuis Supabase si disponible, avec repli sur localStorage
+    async function loadRemoteOrLocalState(options = {}) {
+      const fromRealtime = Boolean(options && options.fromRealtime);
+      if (!fromRealtime) {
+        loadState();
+        updateSyncBadge(sbClient ? "CLOUD ACTIF" : "LOCAL SEUL");
+      }
+
+      if (!sbClient) return;
+      if (isSyncInFlight) return;
+      isSyncInFlight = true;
+
+      try {
+        const [drvRes, cmtRes, absRes, chkRes] = await Promise.all([
+          sbClient.from("drivers").select("*").order("created_at", { ascending: true }),
+          sbClient.from("comments").select("*").order("created_at", { ascending: false }),
+          sbClient.from("absences").select("*").order("created_at", { ascending: false }),
+          sbClient.from("onboarding_checklist").select("*").order("position", { ascending: true })
+        ]);
+
+        const firstError = drvRes.error || cmtRes.error || absRes.error || chkRes.error;
+        if (firstError) {
+          console.error("Erreur lecture Supabase :", firstError);
+          updateSyncBadge("REPLI LOCAL");
+          if (!fromRealtime) {
+            toast("Repli local : " + (firstError.message || "erreur Supabase"));
+          }
+          return;
+        }
+
+        if (fromRealtime && Date.now() - lastLocalMutationAt < 900) {
+          return;
+        }
+
+        const hasCloudData =
+          (Array.isArray(drvRes.data) && drvRes.data.length > 0) ||
+          (Array.isArray(cmtRes.data) && cmtRes.data.length > 0) ||
+          (Array.isArray(absRes.data) && absRes.data.length > 0) ||
+          (Array.isArray(chkRes.data) && chkRes.data.length > 0);
+
+        if (hasCloudData) {
+          if (Array.isArray(chkRes.data) && chkRes.data.length > 0) {
+            state.checklistItems = normalizeChecklistItems(
+              chkRes.data.map(row => ({ id: row.id, label: row.label }))
+            );
+          }
+
+          if (Array.isArray(drvRes.data) && drvRes.data.length > 0) {
+            state.drivers = drvRes.data.map(row => ({
+              id: row.id,
+              alias: row.alias || "",
+              nom: row.nom,
+              role: row.role || "Ambulancier",
+              contract: row.contract || "CDI",
+              startDate: row.start_date || "",
+              onboarding: normalizeDriverOnboarding(
+                { onboarding: row.onboarding },
+                state.checklistItems
+              )
+            }));
+          }
+
+          if (Array.isArray(cmtRes.data)) {
+            state.comments = cmtRes.data.map(row => ({
+              id: row.id,
+              driverId: row.driver_id,
+              category: normalizeRemarkCategory(row.category),
+              date: row.date,
+              text: row.text,
+              resolved: Boolean(row.resolved)
+            }));
+          }
+
+          if (Array.isArray(absRes.data)) {
+            state.absences = absRes.data.map(row => ({
+              id: row.id,
+              driverId: row.driver_id,
+              reason: row.reason || "Maladie / Arrêt",
+              justified: Boolean(row.justified),
+              startDate: row.start_date,
+              endDate: row.end_date,
+              note: row.note || "",
+              closed: Boolean(row.closed)
+            }));
+          }
+
+          if (!state.selectedDriverId || !state.drivers.some(d => d.id === state.selectedDriverId)) {
+            state.selectedDriverId = state.drivers[0] ? state.drivers[0].id : "";
+          }
+
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (e) {}
+        } else if (!fromRealtime) {
+          await syncToSupabase();
+        }
+
+        subscribeToSupabaseRealtime();
+        updateSyncBadge(realtimeChannel ? "SUPABASE LIVE" : "SUPABASE OK");
+        renderAll();
+      } catch (err) {
+        console.error("Chargement Supabase impossible :", err);
+        updateSyncBadge("REPLI LOCAL");
+      } finally {
+        isSyncInFlight = false;
+      }
+    }
+
+    // Sauvegarde l'état courant dans localStorage et synchronise avec Supabase
+    function saveState() {
+      lastLocalMutationAt = Date.now();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignoré si le quota ou le contexte bloque l'écriture locale
+      }
+      if (sbClient) {
+        syncToSupabase().catch(err => {
+          console.error("Erreur synchro Supabase :", err);
+          updateSyncBadge("ERREUR CLOUD");
+          toast("Synchro Supabase impossible : " + (err && err.message ? err.message : "vérifiez vos règles RLS"));
+        });
+      }
+    }
+
+    // Réinitialise l'application avec la liste initiale
+    function resetDemo() {
+      state.checklistItems = DEFAULT_ONBOARD_ITEMS.map(item => ({ ...item }));
+      state.editingChecklistId = null;
+      state.drivers = buildDefaultDrivers().map(d => ({
+        ...d,
+        onboarding: normalizeDriverOnboarding(d, state.checklistItems)
+      }));
+      state.comments = buildDefaultComments();
+      state.absences = buildDefaultAbsences();
+      state.selectedDriverId = state.drivers[0].id;
+      state.driverFilter = "all";
+      state.driverSubTab = "remarks";
+      state.commentFilter = "open";
+      state.absenceFilter = "all";
+      document.getElementById("driverSearchInput").value = "";
+      saveState();
+      renderAll();
+      toast("Liste des salariés réinitialisée");
+    }
+
+    // Bascule entre les onglets principaux (Suivi Quotidien / Effectif / Intégration)
+    function switchMainTab(tab) {
+      const validTabs = ["daily", "roster", "onboard"];
+      state.mainTab = validTabs.includes(tab) ? tab : "daily";
+      saveState();
+
+      const isRoster = state.mainTab === "roster";
+      const isOnboard = state.mainTab === "onboard";
+
+      document.getElementById("dailySection").classList.toggle("hidden", isRoster || isOnboard);
+      document.getElementById("rosterSection").classList.toggle("hidden", !isRoster);
+      document.getElementById("onboardSection").classList.toggle("hidden", !isOnboard);
+
+      document.getElementById("tabDailyBtn").classList.toggle("active", !isRoster && !isOnboard);
+      document.getElementById("tabRosterBtn").classList.toggle("active", isRoster);
+      document.getElementById("tabOnboardBtn").classList.toggle("active", isOnboard);
+
+      renderAll();
+    }
+
+    // Sélectionne un chauffeur ou salarié actif pour l'affichage détaillé
+    function selectDriver(id) {
+      if (!id) return;
+      if (state.selectedDriverId !== id) {
+        state.editingDriverId = null;
+      }
+      state.selectedDriverId = id;
+      saveState();
+      renderAll();
+    }
+
+    // Applique un filtre sur la liste des salariés (Tous / Ambulancier / Taxi / VSL / Bureau / ⚠️)
+    function setDriverFilter(filter, btnEl) {
+      state.driverFilter = filter || "all";
+      document.querySelectorAll("#dailySection .filter-chips .chip").forEach(c => c.classList.remove("active"));
+      if (btnEl) {
+        btnEl.classList.add("active");
+      } else {
+        const mapIds = {
+          all: "chipAll",
+          Ambulancier: "chipAmbu",
+          Taxi: "chipTaxi",
+          VSL: "chipVsl",
+          Bureau: "chipBureau",
+          alerts: "chipAlerts"
+        };
+        const targetBtn = document.getElementById(mapIds[state.driverFilter] || "chipAll");
+        if (targetBtn) targetBtn.classList.add("active");
+      }
+      saveState();
+      renderDriverRoster();
+    }
+
+    // Génère le badge visuel de rôle / catégorie (Ambulancier en bleu, Taxi en rouge, VSL en cyan, Bureau en jaune/ambre)
+    function roleBadge(role) {
+      const r = String(role || "").trim();
+      const rawUpper = r.toUpperCase();
+      if (isBureauRole(r)) {
+        const label = r && rawUpper !== "BUREAU" ? `🏢 ${r}` : "🏢 Bureau";
+        return `<span class="badge b-bureau">${esc(label)}</span>`;
+      }
+      if (isVslRole(r)) {
+        const label = r && rawUpper !== "VSL" ? `🚐 ${r}` : "🚐 VSL";
+        return `<span class="badge b-vsl">${esc(label)}</span>`;
+      }
+      if (!isAmbulancierRole(r)) {
+        const label = r && rawUpper !== "TAXI" ? `🚕 ${r}` : "🚕 Taxi";
+        return `<span class="badge b-taxi">${esc(label)}</span>`;
+      }
+      const label = r && !["AMBULANCIER", "DEA", "AUX", "AMB / AUX"].includes(rawUpper)
+        ? `🚑 Ambulancier (${r})`
+        : "🚑 Ambulancier";
+      return `<span class="badge b-ambu">${esc(label)}</span>`;
+    }
+
+    // Calcule la progression d'intégration d'un salarié selon la checklist active
+    function getOnboardProgress(drv) {
+      const steps = getChecklistItems();
+      const ob = normalizeDriverOnboarding(drv, steps);
+      const total = steps.length;
+      if (!total) {
+        return { done: 0, total: 0, pct: 100 };
+      }
+      const done = steps.filter(step => Boolean(ob.items[step.id])).length;
+      const pct = Math.round((done / total) * 100);
+      return { done, total, pct };
+    }
+
+    // Restaure la checklist modèle par défaut tout en conservant les cases déjà validées correspondantes
+    function resetOnboardingTemplate() {
+      const prevItems = new Map();
+      state.drivers.forEach(d => {
+        const ob = normalizeDriverOnboarding(d);
+        prevItems.set(d.id, ob.items);
+      });
+
+      state.checklistItems = DEFAULT_ONBOARD_ITEMS.map(item => ({ ...item }));
+      state.editingChecklistId = null;
+
+      state.drivers = state.drivers.map(d => {
+        const oldMap = prevItems.get(d.id) || {};
+        const nextItems = {};
+        state.checklistItems.forEach(step => {
+          nextItems[step.id] = Boolean(oldMap[step.id]);
+        });
+        return {
+          ...d,
+          onboarding: {
+            items: nextItems,
+            note: (d.onboarding && typeof d.onboarding.note === "string") ? d.onboarding.note : ""
+          }
+        };
+      });
+
+      saveState();
+      renderAll();
+      toast("Checklist modèle restaurée");
+    }
+
+    // Affiche le bandeau des 5 salariés ayant le plus de remarques ouvertes
+    function renderTopOpenRemarksBanner() {
+      const box = document.getElementById("topOpenRemarksBanner");
+      if (!box) return;
+
+      const ranked = state.drivers
+        .map(drv => {
+          const openList = state.comments.filter(c => c.driverId === drv.id && !c.resolved);
+          const byCat = {
+            doleance: openList.filter(c => normalizeRemarkCategory(c.category) === "Doléance").length,
+            accrochage: openList.filter(c => normalizeRemarkCategory(c.category) === "Accrochage").length,
+            retard: openList.filter(c => normalizeRemarkCategory(c.category) === "Retard / Planning").length,
+            comportement: openList.filter(c => normalizeRemarkCategory(c.category) === "Comportement").length
+          };
+          return { drv, openCount: openList.length, byCat };
+        })
+        .filter(entry => entry.openCount > 0)
+        .sort((a, b) => b.openCount - a.openCount || a.drv.nom.localeCompare(b.drv.nom, "fr"))
+        .slice(0, 5);
+
+      if (!ranked.length) {
+        box.innerHTML = `<div class="empty">Aucune remarque ouverte enregistrée pour le moment.</div>`;
+        return;
+      }
+
+      box.innerHTML = `
+        <div class="top-open-grid">
+          ${ranked.map((entry, idx) => {
+            const { drv, openCount, byCat } = entry;
+            const isActive = drv.id === state.selectedDriverId;
+            const tags = [];
+            if (byCat.retard) tags.push(`<span class="top-open-tag">⏰ ${byCat.retard}</span>`);
+            if (byCat.accrochage) tags.push(`<span class="top-open-tag">💥 ${byCat.accrochage}</span>`);
+            if (byCat.doleance) tags.push(`<span class="top-open-tag">💬 ${byCat.doleance}</span>`);
+            if (byCat.comportement) tags.push(`<span class="top-open-tag">📌 ${byCat.comportement}</span>`);
+
+            return `
+              <button type="button" class="top-open-card ${isActive ? "active" : ""}" onclick="selectDriver('${drv.id}')">
+                <div class="top-open-head">
+                  <span class="top-open-rank">#${idx + 1}</span>
+                  <span class="badge b-open">${openCount} ouverte${openCount > 1 ? "s" : ""}</span>
+                </div>
+                <div class="top-open-name">${drv.alias ? `${esc(drv.alias)} — ` : ""}${esc(drv.nom)}</div>
+                <div class="top-open-breakdown">${tags.join("")}</div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    // Bascule entre les sous-onglets de la fiche chauffeur (Remarques / Absences)
+    function switchDriverSubTab(subTab) {
+      state.driverSubTab = subTab === "absences" ? "absences" : "remarks";
+      saveState();
+      renderDriverSubTabs();
+    }
+
+    // Met à jour l'affichage des sous-onglets et des blocs d'historique correspondants
+    function renderDriverSubTabs() {
+      const isAbs = state.driverSubTab === "absences";
+      const drv = state.drivers.find(d => d.id === state.selectedDriverId) || state.drivers[0];
+
+      const openRemarksCount = drv
+        ? state.comments.filter(c => c.driverId === drv.id && !c.resolved).length
+        : 0;
+      const openAbsCount = drv
+        ? state.absences.filter(a => a.driverId === drv.id && !a.closed).length
+        : 0;
+
+      const remCntEl = document.getElementById("subtabRemarksCount");
+      const absCntEl = document.getElementById("subtabAbsencesCount");
+      if (remCntEl) remCntEl.textContent = String(openRemarksCount);
+      if (absCntEl) absCntEl.textContent = String(openAbsCount);
+
+      document.getElementById("subtabRemarksBtn").classList.toggle("active", !isAbs);
+      document.getElementById("subtabAbsencesBtn").classList.toggle("active", isAbs);
+
+      document.getElementById("driverRemarksPanel").classList.toggle("hidden", isAbs);
+      document.getElementById("driverAbsencesPanel").classList.toggle("hidden", !isAbs);
+
+      document.getElementById("remarksHistoryCard").classList.toggle("hidden", isAbs);
+      document.getElementById("absencesHistoryCard").classList.toggle("hidden", !isAbs);
+    }
+
+    // Synchronise la date de fin d'absence pour qu'elle ne soit pas antérieure à la date de début
+    function syncAbsEndDateMin() {
+      const startEl = document.getElementById("absStartDate");
+      const endEl = document.getElementById("absEndDate");
+      if (!startEl || !endEl) return;
+      if (startEl.value) {
+        endEl.min = startEl.value;
+        if (!endEl.value || endEl.value < startEl.value) {
+          endEl.value = startEl.value;
+        }
+      }
+    }
+
+    // Calcule le nombre de jours calendaires inclus entre deux dates ISO
+    function countAbsenceDays(startStr, endStr) {
+      if (!startStr || !endStr) return 1;
+      const s = new Date(startStr + "T00:00:00");
+      const e = new Date(endStr + "T00:00:00");
+      if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return 1;
+      const diff = Math.round((e - s) / 86400000) + 1;
+      return diff > 0 ? diff : 1;
+    }
+
+    // Ajoute une absence pour le chauffeur sélectionné
+    function addAbsence() {
+      const drv = state.drivers.find(d => d.id === state.selectedDriverId) || state.drivers[0];
+      if (!drv) {
+        toast("Sélectionnez d'abord un chauffeur");
+        return;
+      }
+      const today = new Date().toISOString().slice(0, 10);
+      const reason = document.getElementById("absReason").value;
+      const statusChoice = document.getElementById("absJustified").value;
+      const startDate = document.getElementById("absStartDate").value || today;
+      const endDate = document.getElementById("absEndDate").value || startDate;
+      const note = document.getElementById("absNote").value.trim();
+
+      if (endDate < startDate) {
+        toast("La date de fin doit être postérieure ou égale à la date de début");
+        return;
+      }
+
+      state.absences.unshift({
+        id: "abs_" + Date.now(),
+        driverId: drv.id,
+        reason,
+        justified: statusChoice === "Justifiée",
+        startDate,
+        endDate,
+        note,
+        closed: false
+      });
+
+      document.getElementById("absNote").value = "";
+      saveState();
+      renderAll();
+      toast("Absence enregistrée pour " + drv.nom);
+    }
+
+    // Change le filtre d'affichage des absences (Toutes / En cours / Clôturées)
+    function setAbsenceFilter(filter, btnEl) {
+      state.absenceFilter = filter;
+      document.querySelectorAll("#absAllBtn, #absOpenBtn, #absClosedBtn").forEach(c => c.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      saveState();
+      renderAbsences();
+    }
+
+    // Clôture ou réouvre une absence
+    function toggleAbsenceClosed(absId) {
+      const item = state.absences.find(a => a.id === absId);
+      if (!item) return;
+      item.closed = !item.closed;
+      saveState();
+      renderAll();
+      toast(item.closed ? "Absence clôturée" : "Absence réouverte");
+    }
+
+    // Supprime une absence
+    function deleteAbsence(absId) {
+      state.absences = state.absences.filter(a => a.id !== absId);
+      saveState();
+      renderAll();
+      toast("Absence supprimée");
+    }
+
+    // Affiche la liste des absences du chauffeur sélectionné
+    function renderAbsences() {
+      const drv = state.drivers.find(d => d.id === state.selectedDriverId) || state.drivers[0];
+      const box = document.getElementById("absencesFeed");
+      if (!drv || !box) return;
+
+      const list = state.absences.filter(a => {
+        if (a.driverId !== drv.id) return false;
+        if (state.absenceFilter === "open" && a.closed) return false;
+        if (state.absenceFilter === "closed" && !a.closed) return false;
+        return true;
+      });
+
+      if (!list.length) {
+        box.innerHTML = `<div class="empty">Aucune absence enregistrée sur ce filtre pour ${esc(drv.nom)}.</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(a => {
+        const days = countAbsenceDays(a.startDate, a.endDate);
+        const periodLabel = a.startDate === a.endDate
+          ? fmtDate(a.startDate)
+          : `${fmtDate(a.startDate)} → ${fmtDate(a.endDate)}`;
+
+        return `
+          <div class="abs-card ${a.closed ? "closed" : ""}">
+            <div class="cmt-top">
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <span class="badge b-warn">${esc(a.reason)}</span>
+                <span class="badge ${a.justified ? "b-ok" : "b-cyan"}">${a.justified ? "✓ Justifiée" : "À justifier"}</span>
+                <span class="badge ${a.closed ? "b-ok" : "b-open"}">${a.closed ? "✓ Clôturée" : "⏳ En cours"}</span>
+              </div>
+              <span style="font-size:11px; color:var(--muted); font-weight:800;">${esc(periodLabel)} (${days} j)</span>
+            </div>
+            ${a.note ? `<div class="cmt-text">${esc(a.note)}</div>` : `<div class="cmt-text" style="color:var(--muted); font-style:italic;">Aucun commentaire complémentaire.</div>`}
+            <div class="cmt-foot">
+              <span>${esc(drv.nom)}</span>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="toggleAbsenceClosed('${a.id}')">
+                  ${a.closed ? "↩ Rouvrir" : "✓ Clôturer"}
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="deleteAbsence('${a.id}')">🗑️</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // Affiche la liste filtrable des salariés dans l'onglet Suivi Quotidien
+    function renderDriverRoster() {
+      const q = (document.getElementById("driverSearchInput").value || "").trim().toLowerCase();
+      document.getElementById("rosterCountLbl").textContent = String(state.drivers.length);
+
+      const list = state.drivers.filter(d => {
+        const openCount = state.comments.filter(c => c.driverId === d.id && !c.resolved).length;
+        const r = String(d.role || "").trim();
+        const catLbl = normalizeCategoryLabel(r);
+        if (state.driverFilter === "alerts" && openCount === 0) return false;
+        if (state.driverFilter === "Ambulancier" && catLbl !== "Ambulancier") return false;
+        if (state.driverFilter === "Taxi" && catLbl !== "Taxi") return false;
+        if (state.driverFilter === "VSL" && catLbl !== "VSL") return false;
+        if (state.driverFilter === "Bureau" && catLbl !== "Bureau") return false;
+        if (q) {
+          const hay = `${d.nom} ${d.alias || ""} ${r} ${catLbl} ${d.contract || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const box = document.getElementById("driverRosterList");
+      if (!list.length) {
+        box.innerHTML = `<div class="empty">Aucun salarié sur ce filtre.</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(d => {
+        const openCount = state.comments.filter(c => c.driverId === d.id && !c.resolved).length;
+        const openAbs = state.absences.filter(a => a.driverId === d.id && !a.closed).length;
+        const ob = getOnboardProgress(d);
+        const isSel = d.id === state.selectedDriverId;
+        const statusParts = [];
+        if (openCount) statusParts.push(`⚠️ ${openCount} remarque(s)`);
+        if (openAbs) statusParts.push(`🗓️ ${openAbs} absence(s)`);
+        if (!statusParts.length) statusParts.push("✓ RAS");
+        return `
+          <button type="button" class="driver-item ${isSel ? "selected" : ""}" onclick="selectDriver('${d.id}')">
+            <div class="driver-item-top">
+              <span class="driver-item-name">
+                ${d.alias ? `<span class="badge b-cyan" style="margin-right:5px;">${esc(d.alias)}</span>` : ""}${esc(d.nom)}
+              </span>
+              ${roleBadge(d.role)}
+            </div>
+            <div class="driver-item-sub">
+              <span>${esc(statusParts.join(" • "))}</span>
+              <span>${ob.pct < 100 ? `Entrée ${ob.pct}%` : esc(d.contract || "CDI")}</span>
+            </div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    // Affiche la fiche synthétique et les compteurs par catégorie du salarié sélectionné
+    function renderDriverPoint() {
+      const drv = state.drivers.find(d => d.id === state.selectedDriverId) || state.drivers[0];
+      const box = document.getElementById("driverPointBox");
+      if (!drv) {
+        box.innerHTML = "";
+        return;
+      }
+
+      const allDrvCmts = state.comments.filter(c => c.driverId === drv.id);
+      const openDrvCmts = allDrvCmts.filter(c => !c.resolved);
+      const countByCat = cat => openDrvCmts.filter(c => normalizeRemarkCategory(c.category) === cat).length;
+      const ob = getOnboardProgress(drv);
+
+      box.innerHTML = `
+        <div class="point-box">
+          <div class="point-header">
+            <div>
+              <h3>
+                ${drv.alias ? `<span class="badge b-cyan" style="margin-right:6px;">${esc(drv.alias)}</span>` : ""}${esc(drv.nom)}
+              </h3>
+              <div class="point-meta">
+                ${roleBadge(drv.role)} • ${esc(drv.contract || "CDI")}${drv.startDate ? ` • Début contrat : <strong>${esc(fmtDate(drv.startDate))}</strong>` : ""} • Intégration : <strong>${ob.pct}%</strong>
+              </div>
+            </div>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <span class="badge ${openDrvCmts.length ? "b-open" : "b-ok"}">
+                ${openDrvCmts.length ? `${openDrvCmts.length} remarque(s) ouverte(s)` : "✓ Aucune remarque ouverte"}
+              </span>
+              <button type="button" class="btn btn-outline btn-sm" onclick="toggleEditDriver('${drv.id}')">
+                ✏️ Modifier fiche
+              </button>
+            </div>
+          </div>
+
+          <div class="cat-mini-grid">
+            <div class="cat-mini">💬 Doléances<strong>${countByCat("Doléance")}</strong></div>
+            <div class="cat-mini">💥 Accrochages<strong>${countByCat("Accrochage")}</strong></div>
+            <div class="cat-mini">⏰ Retards<strong>${countByCat("Retard / Planning")}</strong></div>
+            <div class="cat-mini">📌 Comportement<strong>${countByCat("Comportement")}</strong></div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Ouvre ou ferme le panneau d'édition de la fiche salarié
+    function toggleEditDriver(drvId) {
+      state.editingDriverId = state.editingDriverId === drvId ? null : drvId;
+      saveState();
+      renderDriverEditor();
+      renderRosterManage();
+    }
+
+    // Rend le formulaire d'édition de fiche salarié
+    function renderDriverEditor() {
+      const box = document.getElementById("driverEditorBox");
+      if (!box) return;
+      const drv = state.drivers.find(d => d.id === state.editingDriverId);
+      if (!drv) {
+        box.innerHTML = "";
+        return;
+      }
+
+      const cat = normalizeCategoryLabel(drv.role);
+      box.innerHTML = `
+        <div class="edit-box">
+          <div class="card-head" style="margin-bottom:8px;">
+            <strong style="font-size:13px; color:var(--payan-navy);">✏️ Modification de la fiche — ${esc(drv.nom)}</strong>
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleEditDriver(null)">✕ Fermer</button>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Nom et prénom *</label>
+              <input type="text" id="editDrvNom" value="${esc(drv.nom)}" />
+            </div>
+            <div class="field">
+              <label>Catégorie</label>
+              <select id="editDrvCat">
+                <option value="Ambulancier" ${cat === "Ambulancier" ? "selected" : ""}>🚑 Ambulancier</option>
+                <option value="Taxi" ${cat === "Taxi" ? "selected" : ""}>🚕 Taxi</option>
+                <option value="VSL" ${cat === "VSL" ? "selected" : ""}>🚐 VSL</option>
+                <option value="Bureau" ${cat === "Bureau" ? "selected" : ""}>🏢 Bureau</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Contrat</label>
+              <select id="editDrvContract">
+                <option value="CDI" ${(drv.contract || "CDI") === "CDI" ? "selected" : ""}>CDI</option>
+                <option value="CDD" ${drv.contract === "CDD" ? "selected" : ""}>CDD</option>
+                <option value="Intérim" ${drv.contract === "Intérim" ? "selected" : ""}>Intérim</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Date de début de contrat</label>
+              <input type="date" id="editDrvStart" value="${esc(drv.startDate || "")}" />
+            </div>
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+            <button type="button" class="btn btn-primary" style="width:100%;" onclick="saveEditedDriver('${drv.id}')">
+              💾 Enregistrer la fiche
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // Enregistre les modifications apportées à la fiche d'un salarié
+    function saveEditedDriver(drvId) {
+      const drv = state.drivers.find(d => d.id === drvId);
+      if (!drv) return;
+      const nom = document.getElementById("editDrvNom").value.trim();
+      if (!nom) {
+        toast("Le nom et prénom sont obligatoires");
+        return;
+      }
+      const cat = document.getElementById("editDrvCat").value;
+      const contract = document.getElementById("editDrvContract").value;
+      const startDate = document.getElementById("editDrvStart").value || drv.startDate;
+
+      let finalRole = cat;
+      if (cat === "Ambulancier") {
+        finalRole = isAmbulancierRole(drv.role) && String(drv.role || "").trim() ? drv.role : "Ambulancier";
+      } else if (cat === "Taxi") {
+        finalRole = String(drv.role || "").toUpperCase().includes("TAXI") ? drv.role : "TAXI";
+      } else if (cat === "VSL") {
+        finalRole = isVslRole(drv.role) && String(drv.role || "").trim() ? drv.role : "VSL";
+      } else if (cat === "Bureau") {
+        finalRole = isBureauRole(drv.role) && String(drv.role || "").trim() ? drv.role : "Bureau";
+      }
+
+      drv.nom = nom;
+      drv.role = finalRole;
+      drv.contract = contract;
+      drv.startDate = startDate;
+      state.editingDriverId = null;
+
+      saveState();
+      renderAll();
+      toast("Fiche mise à jour : " + nom);
+    }
+
+    // Formate une date ISO (YYYY-MM-DD) en JJ/MM/AAAA
+    function fmtDate(d) {
+      if (!d) return "";
+      const p = String(d).slice(0, 10).split("-");
+      return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : d;
+    }
+
+    // Ajoute une remarque liée au salarié sélectionné
+    function addComment() {
+      const drv = state.drivers.find(d => d.id === state.selectedDriverId) || state.drivers[0];
+      if (!drv) {
+        toast("Sélectionnez d'abord un salarié");
+        return;
+      }
+      const category = normalizeRemarkCategory(document.getElementById("cmtCategory").value);
+      const date = document.getElementById("cmtDate").value || new Date().toISOString().slice(0, 10);
+      const text = document.getElementById("cmtText").value.trim();
+      if (!text) {
+        toast("Saisissez une remarque");
+        return;
+      }
+
+      state.comments.unshift({
+        id: "cmt_" + Date.now(),
+        driverId: drv.id,
+        category,
+        date,
+        text,
+        resolved: false
+      });
+
+      document.getElementById("cmtText").value = "";
+      saveState();
+      renderAll();
+      toast("Remarque enregistrée pour " + drv.nom);
+    }
+
+    // Change le filtre d'état des remarques (Ouvertes / Traitées / Toutes)
+    function setCommentFilter(filter, btnEl) {
+      state.commentFilter = filter;
+      document.querySelectorAll("#cmtOpenBtn, #cmtResolvedBtn, #cmtAllBtn").forEach(c => c.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      saveState();
+      renderComments();
+    }
+
+    // Bascule l'état traité/ouvert d'une remarque
+    function toggleCommentResolved(cmtId) {
+      const item = state.comments.find(c => c.id === cmtId);
+      if (!item) return;
+      item.resolved = !item.resolved;
+      saveState();
+      renderAll();
+      toast(item.resolved ? "Remarque marquée traitée" : "Remarque réouverte");
+    }
+
+    // Supprime une remarque
+    function deleteComment(cmtId) {
+      state.comments = state.comments.filter(c => c.id !== cmtId);
+      saveState();
+      renderAll();
+      toast("Remarque supprimée");
+    }
+
+    // Affiche l'historique des remarques du salarié actif
+    function renderComments() {
+      const drv = state.drivers.find(d => d.id === state.selectedDriverId) || state.drivers[0];
+      const box = document.getElementById("commentsFeed");
+      if (!drv) {
+        box.innerHTML = "";
+        return;
+      }
+
+      const list = state.comments.filter(c => {
+        if (c.driverId !== drv.id) return false;
+        if (state.commentFilter === "open" && c.resolved) return false;
+        if (state.commentFilter === "resolved" && !c.resolved) return false;
+        return true;
+      });
+
+      if (!list.length) {
+        box.innerHTML = `<div class="empty">Aucune remarque dans cette catégorie pour ${esc(drv.nom)}.</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(c => `
+        <div class="cmt-card ${c.resolved ? "resolved" : "open"}">
+          <div class="cmt-top">
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <span class="badge b-cyan">${esc(normalizeRemarkCategory(c.category))}</span>
+              <span class="badge ${c.resolved ? "b-ok" : "b-open"}">${c.resolved ? "✓ Traité" : "⏳ Ouvert"}</span>
+            </div>
+            <span style="font-size:11px; color:var(--muted); font-weight:800;">${esc(c.date)}</span>
+          </div>
+          <div class="cmt-text">${esc(c.text)}</div>
+          <div class="cmt-foot">
+            <span>${esc(drv.nom)}</span>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="toggleCommentResolved('${c.id}')">
+                ${c.resolved ? "↩ Rouvrir" : "✓ Traiter"}
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="deleteComment('${c.id}')">🗑️</button>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // Coche ou décoche une étape d'intégration
+    function toggleOnboardStep(stepId) {
+      const drv = state.drivers.find(d => d.id === state.selectedDriverId) || state.drivers[0];
+      if (!drv) return;
+      const ob = normalizeDriverOnboarding(drv);
+      ob.items[stepId] = !ob.items[stepId];
+      drv.onboarding = ob;
+      saveState();
+      renderAll();
+    }
+
+    // Ajoute une nouvelle ligne à la checklist d'intégration
+    function addChecklistItem() {
+      const input = document.getElementById("newChecklistLabel");
+      if (!input) return;
+      const label = input.value.trim();
+      if (!label) {
+        toast("Saisissez l'intitulé de la nouvelle étape");
+        input.focus();
+        return;
+      }
+
+      const newStep = {
+        id: "step_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        label
+      };
+      state.checklistItems = [...getChecklistItems(), newStep];
+      state.drivers = state.drivers.map(d => {
+        const ob = normalizeDriverOnboarding(d, state.checklistItems);
+        ob.items[newStep.id] = false;
+        return { ...d, onboarding: ob };
+      });
+
+      input.value = "";
+      saveState();
+      renderAll();
+      toast("Étape ajoutée à la checklist");
+    }
+
+    // Active l'édition inline d'une ligne de checklist
+    function startEditChecklistItem(stepId) {
+      state.editingChecklistId = stepId;
+      renderOnboarding();
+      const editInput = document.getElementById("editChecklistInput_" + stepId);
+      if (editInput) {
+        editInput.focus();
+        editInput.select();
+      }
+    }
+
+    // Annule l'édition inline d'une ligne de checklist
+    function cancelEditChecklistItem() {
+      state.editingChecklistId = null;
+      renderOnboarding();
+    }
+
+    // Valide la modification de l'intitulé d'une ligne de checklist
+    function saveChecklistItemLabel(stepId) {
+      const editInput = document.getElementById("editChecklistInput_" + stepId);
+      if (!editInput) return;
+      const nextLabel = editInput.value.trim();
+      if (!nextLabel) {
+        toast("L'intitulé de l'étape ne peut pas être vide");
+        editInput.focus();
+        return;
+      }
+
+      state.checklistItems = getChecklistItems().map(step =>
+        step.id === stepId ? { ...step, label: nextLabel } : step
+      );
+      state.editingChecklistId = null;
+      saveState();
+      renderAll();
+      toast("Étape mise à jour");
+    }
+
+    // Supprime une ligne de la checklist d'intégration
+    function deleteChecklistItem(stepId) {
+      const steps = getChecklistItems();
+      const target = steps.find(step => step.id === stepId);
+      if (!target) return;
+
+      state.checklistItems = steps.filter(step => step.id !== stepId);
+      if (state.editingChecklistId === stepId) {
+        state.editingChecklistId = null;
+      }
+      state.drivers = state.drivers.map(d => {
+        const ob = normalizeDriverOnboarding(d, state.checklistItems);
+        delete ob.items[stepId];
+        return { ...d, onboarding: ob };
+      });
+
+      saveState();
+      renderAll();
+      toast("Étape supprimée : " + target.label);
+    }
+
+    // Enregistre les notes d'intégration du salarié
+    function saveOnboardNote(val) {
+      const drv = state.drivers.find(d => d.id === state.selectedDriverId) || state.drivers[0];
+      if (!drv) return;
+      const ob = normalizeDriverOnboarding(drv);
+      ob.note = val;
+      drv.onboarding = ob;
+      saveState();
+    }
+
+    // Ajoute un nouveau chauffeur / salarié à l'effectif
+    function addDriver() {
+      const nom = document.getElementById("newDrvName").value.trim();
+      const alias = document.getElementById("newDrvAlias").value.trim().toUpperCase();
+      const role = document.getElementById("newDrvRole").value;
+      const startDate = document.getElementById("newDrvStart").value || new Date().toISOString().slice(0, 10);
+      if (!nom) {
+        toast("Indiquez le nom et prénom");
+        return;
+      }
+      const initialItems = {};
+      getChecklistItems().forEach(step => {
+        initialItems[step.id] = false;
+      });
+      const newDrv = {
+        id: "drv_" + Date.now(),
+        alias,
+        nom,
+        role,
+        contract: "CDI",
+        startDate,
+        onboarding: {
+          items: initialItems,
+          note: ""
+        }
+      };
+      state.drivers.unshift(newDrv);
+      state.selectedDriverId = newDrv.id;
+      document.getElementById("newDrvName").value = "";
+      document.getElementById("newDrvAlias").value = "";
+      saveState();
+      renderAll();
+      toast(nom + " ajouté à la liste");
+    }
+
+    // Supprime un salarié et ses remarques / absences associées
+    function deleteDriver(drvId) {
+      if (!drvId) return;
+      const target = state.drivers.find(d => d.id === drvId);
+      if (!target) return;
+      if (state.drivers.length <= 1) {
+        toast("Impossible de supprimer le dernier salarié");
+        return;
+      }
+      state.drivers = state.drivers.filter(d => d.id !== drvId);
+      state.comments = state.comments.filter(c => c.driverId !== drvId);
+      state.absences = state.absences.filter(a => a.driverId !== drvId);
+      if (state.selectedDriverId === drvId) {
+        state.selectedDriverId = state.drivers[0].id;
+      }
+      saveState();
+      renderAll();
+      toast(target.nom + " supprimé");
+    }
+
+    // Affiche la liste de gestion de l'effectif dans le second onglet
+    function renderRosterManage() {
+      const q = (document.getElementById("manageRosterSearch").value || "").trim().toLowerCase();
+      const list = state.drivers.filter(d => {
+        if (!q) return true;
+        return `${d.nom} ${d.alias || ""} ${d.role || ""}`.toLowerCase().includes(q);
+      });
+      document.getElementById("manageRosterCount").textContent = String(list.length);
+      const box = document.getElementById("rosterManageList");
+      if (!list.length) {
+        box.innerHTML = `<div class="empty">Aucun chauffeur trouvé.</div>`;
+        return;
+      }
+      box.innerHTML = list.map(d => `
+        <div class="roster-manage-row">
+          <div>
+            <div style="font-size:14px; font-weight:900; color:var(--payan-navy);">
+              ${d.alias ? `<span class="badge b-cyan" style="margin-right:6px;">${esc(d.alias)}</span>` : ""}${esc(d.nom)}
+            </div>
+            <div style="margin-top:4px; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              ${roleBadge(d.role)}
+              <span style="font-size:11px; color:var(--muted); font-weight:700;">${esc(d.contract || "CDI")}</span>
+              ${d.startDate ? `<span style="font-size:11px; color:var(--muted); font-weight:700;">• Début : ${esc(fmtDate(d.startDate))}</span>` : ""}
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="selectDriver('${d.id}'); state.editingDriverId='${d.id}'; switchMainTab('daily');">
+              ✏️ Modifier
+            </button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="deleteDriver('${d.id}')">
+              🗑️ Supprimer
+            </button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // Synchronise le menu déroulant de sélection dans l'onglet Intégration
+    function syncOnboardSelect() {
+      const sel = document.getElementById("onboardDriverSelect");
+      sel.innerHTML = state.drivers.map(d => {
+        const ob = getOnboardProgress(d);
+        return `<option value="${d.id}" ${d.id === state.selectedDriverId ? "selected" : ""}>${d.alias ? d.alias + " — " : ""}${esc(d.nom)} (${esc(d.role)}) — ${ob.pct}%</option>`;
+      }).join("");
+    }
+
+    // Affiche la checklist d'intégration détaillée du salarié sélectionné
+    function renderOnboarding() {
+      const drv = state.drivers.find(d => d.id === state.selectedDriverId) || state.drivers[0];
+      const detailBox = document.getElementById("onboardDetailCard");
+      if (!drv) {
+        detailBox.innerHTML = "";
+        return;
+      }
+
+      const steps = getChecklistItems();
+      const ob = normalizeDriverOnboarding(drv, steps);
+      const prog = getOnboardProgress(drv);
+
+      detailBox.innerHTML = `
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" style="margin-bottom:4px;">Checklist — ${esc(drv.nom)}</h2>
+              <div style="font-size:12px; color:var(--muted);">
+                ${drv.alias ? `Alias <strong>${esc(drv.alias)}</strong> • ` : ""}<strong>${esc(drv.role)}</strong> • ${esc(drv.contract || "CDI")} • <strong>${prog.done}/${prog.total}</strong> étapes validées (${prog.pct}%)
+              </div>
+            </div>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <span class="badge ${prog.pct === 100 ? "b-ok" : "b-warn"}">${prog.pct === 100 ? "✓ Complet" : "En cours"}</span>
+              <button type="button" class="btn btn-danger btn-sm" onclick="deleteDriver('${drv.id}')">
+                🗑️ Supprimer
+              </button>
+            </div>
+          </div>
+
+          <div class="checklist-add-bar">
+            <input
+              type="text"
+              id="newChecklistLabel"
+              placeholder="Nouvelle ligne de checklist (ex: Remise badge cantine, visite médicale...)"
+              onkeydown="if(event.key==='Enter'){ event.preventDefault(); addChecklistItem(); }"
+            />
+            <button type="button" class="btn btn-primary btn-sm" onclick="addChecklistItem()">
+              ➕ Ajouter une ligne
+            </button>
+          </div>
+
+          ${steps.length ? steps.map(step => {
+            const isChecked = Boolean(ob.items[step.id]);
+            const isEditing = state.editingChecklistId === step.id;
+            if (isEditing) {
+              return `
+                <div class="check-row" style="background:#FFFFFF; border-color:var(--payan-blue);">
+                  <div class="check-edit-inline">
+                    <input
+                      type="text"
+                      id="editChecklistInput_${esc(step.id)}"
+                      value="${esc(step.label)}"
+                      onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveChecklistItemLabel('${step.id}'); } else if(event.key==='Escape'){ event.preventDefault(); cancelEditChecklistItem(); }"
+                    />
+                    <button type="button" class="btn btn-success btn-sm" onclick="saveChecklistItemLabel('${step.id}')">
+                      ✓ Valider
+                    </button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="cancelEditChecklistItem()">
+                      ✕ Annuler
+                    </button>
+                  </div>
+                </div>
+              `;
+            }
+            return `
+              <div class="check-row">
+                <label class="check-row-main">
+                  <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleOnboardStep('${step.id}')" />
+                  <span>${esc(step.label)}</span>
+                </label>
+                <div class="check-row-actions">
+                  <span class="badge ${isChecked ? "b-ok" : "b-warn"}">${isChecked ? "Fait" : "À faire"}</span>
+                  <button type="button" class="btn btn-outline btn-sm" title="Modifier l'intitulé" onclick="startEditChecklistItem('${step.id}')">
+                    ✏️ Modifier
+                  </button>
+                  <button type="button" class="btn btn-danger btn-sm" title="Supprimer cette ligne" onclick="deleteChecklistItem('${step.id}')">
+                    🗑️
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join("") : `<div class="empty">Aucune étape dans la checklist. Ajoutez-en une ci-dessus ou restaurez le modèle.</div>`}
+
+          <div class="field" style="margin-top:12px; margin-bottom:0;">
+            <label>Notes d'intégration / remarques remise clés</label>
+            <textarea oninput="saveOnboardNote(this.value)" placeholder="Numéro de badge, taille de tenue, consignes...">${esc(ob.note || "")}</textarea>
+          </div>
+        </div>
+      `;
+    }
+
+    // Rafraîchit l'ensemble des composants de l'interface
+    function renderAll() {
+      renderTopOpenRemarksBanner();
+      renderDriverRoster();
+      renderRosterManage();
+      renderDriverPoint();
+      renderDriverEditor();
+      renderDriverSubTabs();
+      renderComments();
+      renderAbsences();
+      syncOnboardSelect();
+      renderOnboarding();
+    }
+
+    // Échappe les caractères spéciaux HTML pour éviter l'injection
+    function esc(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    let toastTimer = null;
+    // Affiche une notification discrète en bas d'écran
+    function toast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove("show"), 2300);
+    }
+
+    const initialToday = new Date().toISOString().slice(0, 10);
+    loadRemoteOrLocalState().then(() => {
+      document.getElementById("newDrvStart").value = initialToday;
+      document.getElementById("cmtDate").value = initialToday;
+      document.getElementById("absStartDate").value = initialToday;
+      document.getElementById("absEndDate").value = initialToday;
+      syncAbsEndDateMin();
+      switchMainTab(state.mainTab || "daily");
+    });
+
+    // Rafraîchit les données dès qu'on revient sur l'onglet ou l'application sur téléphone/PC
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && sbClient) {
+        scheduleRealtimeRefresh();
+      }
+    });
+    window.addEventListener("focus", () => {
+      if (sbClient) {
+        scheduleRealtimeRefresh();
+      }
+    });
+  </script>
+</body>
+</html>
