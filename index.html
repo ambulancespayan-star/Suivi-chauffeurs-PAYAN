@@ -131,10 +131,10 @@
       padding: 18px 16px;
     }
 
-    /* Navigation principale à 3 onglets */
+    /* Navigation principale à 4 onglets */
     .main-tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 8px;
       margin-bottom: 14px;
       background: var(--surface);
@@ -144,7 +144,11 @@
       box-shadow: var(--shadow-card);
     }
 
-    @media (max-width: 640px) {
+    @media (max-width: 920px) {
+      .main-tabs { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 560px) {
       .main-tabs { grid-template-columns: 1fr; }
     }
 
@@ -483,7 +487,10 @@
     .b-taxi { background: var(--danger-soft); color: var(--danger); border: 1px solid #FECACA; }
     .b-vsl { background: var(--payan-cyan-soft); color: var(--payan-cyan-mid); border: 1px solid #7DD3FC; }
     .b-bureau { background: var(--payan-yellow-soft); color: var(--warn); border: 1px solid #FDE047; }
-    .b-both { background: var(--danger-soft); color: var(--danger); border: 1px solid #FCA5A5; }
+    .b-ehpad { background: #F3E8FF; color: #6B21A8; border: 1px solid #D8B4FE; }
+    .b-clinique { background: #E0F2FE; color: #0369A1; border: 1px solid #7DD3FC; }
+    .b-hopital { background: #DBEAFE; color: var(--payan-blue); border: 1px solid #93C5FD; }
+    .b-ssr { background: #DCFCE7; color: #166534; border: 1px solid #86EFAC; }
     .b-ok { background: var(--success-soft); color: var(--success); }
     .b-warn { background: var(--warn-soft); color: var(--warn); }
     .b-open { background: var(--danger-soft); color: var(--danger); }
@@ -775,12 +782,12 @@
     </div>
     <div class="header-actions">
       <span class="badge b-neon" id="accessStatusBadge">ACCÈS DIRECT</span>
-      <button type="button" class="btn btn-outline btn-sm" onclick="resetDemo()">↺ Liste capture</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="manualSyncNow()">🔄 Synchro</button>
     </div>
   </header>
 
   <main class="container">
-    <!-- Navigation principale à 3 onglets -->
+    <!-- Navigation principale à 4 onglets -->
     <div class="main-tabs">
       <button type="button" class="main-tab-btn active" id="tabDailyBtn" onclick="switchMainTab('daily')">
         📋 Suivi Quotidien & Remarques
@@ -790,6 +797,9 @@
       </button>
       <button type="button" class="main-tab-btn" id="tabOnboardBtn" onclick="switchMainTab('onboard')">
         🗝️ Intégration & Remise Clés
+      </button>
+      <button type="button" class="main-tab-btn" id="tabFacilityBtn" onclick="switchMainTab('facility')">
+        🏥 Établissements de Soin
       </button>
     </div>
 
@@ -968,7 +978,7 @@
             <input type="text" id="newDrvAlias" placeholder="Ex: TDU" />
           </div>
         </div>
-        <div class="grid-2">
+        <div class="grid-3">
           <div class="field">
             <label>Diplôme / Poste</label>
             <select id="newDrvRole">
@@ -985,6 +995,10 @@
           <div class="field">
             <label>Date de début de contrat</label>
             <input type="date" id="newDrvStart" />
+          </div>
+          <div class="field">
+            <label>🔐 Code alarme (optionnel)</label>
+            <input type="text" id="newDrvAlarmCode" placeholder="Ex: 4196" />
           </div>
         </div>
         <button type="button" class="btn btn-primary" style="width:100%;" onclick="addDriver()">
@@ -1021,59 +1035,334 @@
 
       <div id="onboardDetailCard"></div>
     </section>
+
+    <!-- ================= ONGLET 4 : ÉTABLISSEMENTS DE SOIN ================= -->
+    <section id="facilitySection" class="hidden">
+      <!-- Synthèse des établissements ayant des problèmes en cours -->
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">📊 Établissements avec problèmes en cours (Top 5)</h2>
+          <span class="badge b-open">SUIVI ÉTABLISSEMENTS</span>
+        </div>
+        <div id="topFacilityIssuesBanner"></div>
+      </div>
+
+      <div class="workspace-grid">
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Établissements (<span id="facilityCountLbl">0</span>)</h2>
+              <button type="button" class="btn btn-primary btn-sm" onclick="toggleAddFacilityBox()">
+                ➕ Ajouter
+              </button>
+            </div>
+
+            <!-- Formulaire rapide d'ajout d'un établissement (EHPAD, Clinique, Hôpital...) -->
+            <div id="addFacilityBox" class="edit-box hidden" style="margin-top:0;">
+              <div class="card-head" style="margin-bottom:8px;">
+                <strong style="font-size:13px; color:var(--payan-navy);">🏥 Nouvel établissement de soin</strong>
+                <button type="button" class="btn btn-outline btn-sm" onclick="toggleAddFacilityBox(false)">✕</button>
+              </div>
+              <div class="field">
+                <label>Nom de l'établissement *</label>
+                <input
+                  type="text"
+                  id="newFacName"
+                  placeholder="Ex: EHPAD Les Oliviers, Clinique Rhône Durance..."
+                  onkeydown="event.stopPropagation(); if(event.key==='Enter'){ event.preventDefault(); addFacility(); }"
+                />
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label>Type</label>
+                  <select id="newFacType">
+                    <option value="EHPAD">🏡 EHPAD</option>
+                    <option value="Clinique">🏥 Clinique</option>
+                    <option value="Hôpital / CH">🏨 Hôpital / CH</option>
+                    <option value="Centre / SSR">♿ Centre / SSR</option>
+                    <option value="Cabinet / Autre">🩺 Cabinet / Autre</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Ville / Secteur</label>
+                  <input type="text" id="newFacCity" placeholder="Ex: Avignon, Carpentras..." onkeydown="event.stopPropagation();" />
+                </div>
+              </div>
+              <div class="field">
+                <label>Téléphone / Contact (optionnel)</label>
+                <input type="text" id="newFacPhone" placeholder="Ex: 04 90 00 00 00 — Secrétariat" onkeydown="event.stopPropagation();" />
+              </div>
+              <div class="field">
+                <label>Consigne permanente / Accès (optionnel)</label>
+                <input type="text" id="newFacNote" placeholder="Ex: Digicode portail, passer par les admissions..." onkeydown="event.stopPropagation();" />
+              </div>
+              <button type="button" class="btn btn-primary" style="width:100%;" onclick="addFacility()">
+                💾 Créer l'établissement
+              </button>
+            </div>
+
+            <div class="field">
+              <input type="text" id="facilitySearchInput" placeholder="Rechercher EHPAD, clinique, ville..." oninput="renderFacilityList()" onkeydown="event.stopPropagation();" />
+            </div>
+
+            <div class="filter-chips">
+              <button type="button" class="chip active" id="facChipAll" onclick="setFacilityFilter('all', this)">Tous</button>
+              <button type="button" class="chip" id="facChipEhpad" onclick="setFacilityFilter('EHPAD', this)">🏡 EHPAD</button>
+              <button type="button" class="chip" id="facChipClinique" onclick="setFacilityFilter('Clinique', this)">🏥 Clinique</button>
+              <button type="button" class="chip" id="facChipHopital" onclick="setFacilityFilter('Hôpital / CH', this)">🏨 Hôpital</button>
+              <button type="button" class="chip" id="facChipSsr" onclick="setFacilityFilter('Centre / SSR', this)">♿ SSR</button>
+              <button type="button" class="chip" id="facChipAlerts" onclick="setFacilityFilter('alerts', this)">⚠️</button>
+            </div>
+
+            <div class="driver-list" id="facilityRosterList"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div id="facilityPointBox"></div>
+            <div id="facilityEditorBox"></div>
+
+            <div id="facilityIssueFormWrap">
+              <div class="card-head" style="margin-top:4px;">
+                <h2 class="card-title">✏️ Noter un problème avec cet établissement</h2>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label>Nature du problème</label>
+                  <select id="facCmtCategory">
+                    <option value="Papiers / Bon de transport">📄 Papiers / Bon de transport (PMT)</option>
+                    <option value="Mauvais RDV / Horaire">📅 Mauvais RDV / Erreur d'horaire</option>
+                    <option value="Attente / Patient non prêt">⏳ Attente excessive / Patient non prêt</option>
+                    <option value="Accueil / Transmission">📞 Accueil / Transmission / Service</option>
+                    <option value="Facturation / Litige">💶 Facturation / Litige administratif</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Date du constat</label>
+                  <input type="date" id="facCmtDate" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Service / Chauffeur ou patient concerné (optionnel)</label>
+                <input
+                  type="text"
+                  id="facCmtRef"
+                  placeholder="Ex: Service Dialyse, signalé par Lucas, dossier Mme Martin..."
+                  onkeydown="event.stopPropagation();"
+                />
+              </div>
+
+              <div class="field">
+                <label>Détail du problème *</label>
+                <textarea
+                  id="facCmtText"
+                  placeholder="Ex: Bon de transport non préparé par l'EHPAD, mauvais créneau communiqué par la clinique, 50 min d'attente au départ..."
+                  onkeydown="event.stopPropagation();"
+                ></textarea>
+              </div>
+
+              <button type="button" class="btn btn-primary" style="width:100%;" onclick="addFacilityComment()">
+                ➕ Enregistrer le problème
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">🗂️ Historique des problèmes établissements</h2>
+              <div class="filter-chips" style="margin-bottom:0;">
+                <button type="button" class="chip active" id="facCmtOpenBtn" onclick="setFacilityCommentFilter('open', this)">En cours</button>
+                <button type="button" class="chip" id="facCmtResolvedBtn" onclick="setFacilityCommentFilter('resolved', this)">Traités</button>
+                <button type="button" class="chip" id="facCmtAllBtn" onclick="setFacilityCommentFilter('all', this)">Tous</button>
+                <button type="button" class="chip" id="facCmtGlobalBtn" onclick="toggleFacilityGlobalFeed()">🌐 Tous établ.</button>
+              </div>
+            </div>
+            <div id="facilityCommentsFeed"></div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <div class="toast" id="toast"></div>
 
+  <!-- SDK officiel Supabase pour synchroniser les données en ligne -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-    // Clé de stockage local pour persister l'effectif, les remarques, la checklist et l'intégration
-    const STORAGE_KEY = "payan_chauffeurs_suivi_v2";
+    // Paramètres de connexion à votre projet Supabase "Suivi chauffeurs Payan"
+    const SUPABASE_URL = "https://dcsjsaergloocamitnre.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_tYvL4pfQ6gFME1o5pac_bg_7og5vCL-";
 
-    // Étapes modèles de la checklist d'arrivée et de remise des équipements
-    const DEFAULT_ONBOARD_ITEMS = [
-      { id: "cles", label: "Remise des clés (locaux & véhicules)" },
-      { id: "alarme", label: "Code alarme & badge d'accès" },
-      { id: "carburant", label: "Carte carburant / badge lavage" },
-      { id: "tenue", label: "Tenue professionnelle & EPI" },
-      { id: "rh", label: "Documents RH & contrat / mutuelle" },
-      { id: "consignes", label: "Consignes d'exploitation & matériel" }
-    ];
+    const hasSupabaseConfig =
+      SUPABASE_URL.startsWith("https://") &&
+      Boolean(SUPABASE_ANON_KEY) &&
+      !SUPABASE_ANON_KEY.includes("COLLEZ_ICI");
 
-    // Normalise une liste d'étapes (compatibilité ancien format [id, label] et nouvel objet { id, label })
-    function normalizeChecklistItems(rawItems) {
-      const source = Array.isArray(rawItems) && rawItems.length ? rawItems : DEFAULT_ONBOARD_ITEMS;
-      const seen = new Set();
-      return source
-        .map((entry, idx) => {
-          if (Array.isArray(entry)) {
-            const id = String(entry[0] || `step_${idx + 1}`).trim();
-            const label = String(entry[1] || "").trim();
-            return label ? { id, label } : null;
+    // Client REST léger compatible avec les clés publishable (sb_publishable_...) et anon (eyJ...)
+    function createRestSupabaseClient(url, apiKey) {
+      const baseRestUrl = `${url.replace(/\/+$/, "")}/rest/v1`;
+      const baseHeaders = {
+        apikey: apiKey,
+        "Content-Type": "application/json"
+      };
+      if (String(apiKey || "").startsWith("eyJ")) {
+        baseHeaders.Authorization = `Bearer ${apiKey}`;
+      }
+
+      function buildQuery(table) {
+        const builder = {
+          _method: "GET",
+          _selectCols: "*",
+          _orders: [],
+          _filters: [],
+          _body: null,
+          _onConflict: null,
+          _prefer: null,
+          select(cols = "*") {
+            builder._method = "GET";
+            builder._selectCols = cols;
+            return builder;
+          },
+          order(col, opts = {}) {
+            const dir = opts && opts.ascending === false ? "desc" : "asc";
+            builder._orders.push(`${encodeURIComponent(col)}.${dir}`);
+            return builder;
+          },
+          delete() {
+            builder._method = "DELETE";
+            return builder;
+          },
+          in(col, values = []) {
+            const list = values.map(v => `"${String(v).replace(/"/g, '\\"')}"`).join(",");
+            builder._filters.push(`${encodeURIComponent(col)}=${encodeURIComponent(`in.(${list})`)}`);
+            return builder;
+          },
+          upsert(rows, opts = {}) {
+            builder._method = "POST";
+            builder._body = rows;
+            builder._onConflict = opts && opts.onConflict ? opts.onConflict : null;
+            builder._prefer = "resolution=merge-duplicates,return=minimal";
+            return builder;
+          },
+          async execute() {
+            try {
+              const params = [];
+              if (builder._method === "GET") {
+                params.push(`select=${encodeURIComponent(builder._selectCols || "*")}`);
+                if (builder._orders.length) {
+                  params.push(`order=${builder._orders.join(",")}`);
+                }
+              }
+              if (builder._onConflict) {
+                params.push(`on_conflict=${encodeURIComponent(builder._onConflict)}`);
+              }
+              if (builder._filters.length) {
+                params.push(...builder._filters);
+              }
+
+              const qs = params.length ? `?${params.join("&")}` : "";
+              const headers = { ...baseHeaders };
+              if (builder._prefer) {
+                headers.Prefer = builder._prefer;
+              }
+
+              const fetchOpts = {
+                method: builder._method,
+                headers
+              };
+              if (builder._body !== null) {
+                fetchOpts.body = JSON.stringify(builder._body);
+              }
+
+              const resp = await fetch(`${baseRestUrl}/${encodeURIComponent(table)}${qs}`, fetchOpts);
+              const rawText = await resp.text();
+
+              if (!resp.ok) {
+                let errMsg = resp.statusText || `HTTP ${resp.status}`;
+                try {
+                  const parsedErr = rawText ? JSON.parse(rawText) : null;
+                  if (parsedErr && (parsedErr.message || parsedErr.error)) {
+                    errMsg = parsedErr.message || parsedErr.error;
+                  }
+                } catch (e) {}
+                return { data: null, error: { message: `${errMsg} (code ${resp.status})`, status: resp.status } };
+              }
+
+              if (!rawText) {
+                return { data: [], error: null };
+              }
+              try {
+                return { data: JSON.parse(rawText), error: null };
+              } catch (e) {
+                return { data: [], error: null };
+              }
+            } catch (networkErr) {
+              return { data: null, error: networkErr };
+            }
+          },
+          then(onFulfilled, onRejected) {
+            return builder.execute().then(onFulfilled, onRejected);
           }
-          if (entry && typeof entry === "object") {
-            const id = String(entry.id || `step_${idx + 1}`).trim();
-            const label = String(entry.label || "").trim();
-            return label ? { id, label } : null;
-          }
+        };
+        return builder;
+      }
+
+      return {
+        from(table) {
+          return buildQuery(table);
+        },
+        channel() {
           return null;
-        })
-        .filter(item => {
-          if (!item) return false;
-          if (seen.has(item.id)) {
-            item.id = `${item.id}_${Math.random().toString(36).slice(2, 6)}`;
-          }
-          seen.add(item.id);
-          return true;
-        });
+        }
+      };
     }
 
-    // Assure la compatibilité de l'objet onboarding d'un salarié avec la checklist active
+    const sbClient = hasSupabaseConfig
+      ? createRestSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    const STORAGE_KEY = "payan_suivi_chauffeurs_v1";
+
+    // Étapes par défaut de la checklist d'intégration
+    const DEFAULT_ONBOARD_ITEMS = [
+      { id: "keys", label: "CODE ALARME" },
+      { id: "fuel", label: "Carte carburant / badge lavage" },
+      { id: "uniform", label: "Tenue professionnelle & EPI" },
+      { id: "hr", label: "Documents RH & contrat / mutuelle" },
+      { id: "ops", label: "Consignes d'exploitation & matériel" },
+      { id: "sia", label: "SIA" }
+    ];
+
+    // Normalise la liste des étapes de la checklist d'intégration
+    function normalizeChecklistItems(rawList) {
+      if (!Array.isArray(rawList) || !rawList.length) {
+        return DEFAULT_ONBOARD_ITEMS.map(item => ({ ...item }));
+      }
+      const seen = new Set();
+      const cleaned = [];
+      rawList.forEach((item, idx) => {
+        if (!item) return;
+        const label = String(item.label || "").trim();
+        if (!label) return;
+        let id = String(item.id || `step_${idx + 1}`).trim();
+        if (!id || seen.has(id)) {
+          id = `step_${idx + 1}_${Math.random().toString(36).slice(2, 6)}`;
+        }
+        seen.add(id);
+        cleaned.push({ id, label });
+      });
+      return cleaned.length ? cleaned : DEFAULT_ONBOARD_ITEMS.map(item => ({ ...item }));
+    }
+
+    // Assure la compatibilité de l'objet onboarding d'un salarié avec la checklist active et le code alarme
     function normalizeDriverOnboarding(drv, checklist) {
-      const steps = checklist || getChecklistItems();
+      const steps = checklist || normalizeChecklistItems(state && state.checklistItems);
       const rawOb = (drv && drv.onboarding && typeof drv.onboarding === "object") ? drv.onboarding : {};
       const items = (rawOb.items && typeof rawOb.items === "object") ? { ...rawOb.items } : {};
 
-      // Rétrocompatibilité avec les anciens booléens à la racine de drv.onboarding
       DEFAULT_ONBOARD_ITEMS.forEach(defStep => {
         if (typeof rawOb[defStep.id] === "boolean" && typeof items[defStep.id] !== "boolean") {
           items[defStep.id] = rawOb[defStep.id];
@@ -1086,10 +1375,212 @@
         }
       });
 
-      return {
+      const normalized = {
         items,
         note: typeof rawOb.note === "string" ? rawOb.note : ""
       };
+
+      if (drv && typeof drv.alarmCode === "string") {
+        normalized.alarmCode = drv.alarmCode.trim();
+      } else if (typeof rawOb.alarmCode === "string") {
+        normalized.alarmCode = rawOb.alarmCode.trim();
+      }
+
+      return normalized;
+    }
+
+    // Codes alarme certains issus du tableau fourni (hors prénoms en doublon, lignes grisées ou ambiguës)
+    const INITIAL_SAFE_ALARM_CODES = [
+      { firstNames: ["LUCAS"], code: "4196" },
+      { firstNames: ["JEROME"], code: "2419" },
+      { firstNames: ["GUILLAUME"], code: "3746" },
+      { firstNames: ["REMY"], code: "2061" },
+      { firstNames: ["JEAN FABIEN"], code: "1342" },
+      { firstNames: ["MANON"], code: "2602" },
+      { firstNames: ["SANDRINE"], code: "1013" },
+      { firstNames: ["SYLVAIN"], code: "0509" },
+      { firstNames: ["MYRIAM"], code: "5328" },
+      { firstNames: ["PHILIPPE"], code: "3777" },
+      { firstNames: ["MARJORIE"], code: "5870" },
+      { firstNames: ["ISABELLE"], code: "7058" },
+      { firstNames: ["ROXY"], code: "6306" },
+      { firstNames: ["CYNTHIA"], code: "1106" },
+      { firstNames: ["ROXANNE"], code: "8876" },
+      { firstNames: ["MATHIAS", "MATTHIAS"], code: "2429" },
+      { firstNames: ["LAURENT"], code: "2976" },
+      { firstNames: ["MATHIS"], code: "1954" },
+      { firstNames: ["FRANCK"], code: "9897" },
+      { firstNames: ["STEPHANE"], code: "2707" },
+      { firstNames: ["CORINNE"], code: "7589" },
+      { firstNames: ["VALERIE"], code: "2810" },
+      { firstNames: ["LAURENCE"], code: "7901" },
+      { firstNames: ["MATHIEU"], code: "1637" },
+      { firstNames: ["FREDERIC"], code: "2287" },
+      { firstNames: ["PATRICIA"], code: "5660" },
+      { firstNames: ["RENAN"], code: "6794" },
+      { firstNames: ["NADIA"], code: "8402" },
+      { firstNames: ["DAMIEN"], code: "0384" },
+      { firstNames: ["STEPHANIE"], code: "1844" },
+      { firstNames: ["JOAN"], code: "2688" },
+      { firstNames: ["MICHEL"], requiredLastNames: ["BLAIZAC", "BLAYZAC"], code: "7250" },
+      { firstNames: ["MATHILDE"], code: "2503" },
+      { firstNames: ["LINDA"], code: "3525" },
+      { firstNames: ["JUSTINE"], code: "2408" },
+      { firstNames: ["JENNYFER"], code: "1275" },
+      { firstNames: ["SIMON"], code: "1215" },
+      { firstNames: ["CORENTIN"], code: "2206" }
+    ];
+
+    // Normalise un texte (sans accents, en majuscules, espaces simples) pour comparer les prénoms
+    function normalizePersonText(str) {
+      return String(str || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, " ")
+        .trim();
+    }
+
+    // Extrait le prénom normalisé depuis une chaîne "NOM Prénom"
+    function extractDriverFirstNameNorm(fullName) {
+      const rawWords = String(fullName || "").trim().split(/\s+/).filter(Boolean);
+      if (!rawWords.length) return "";
+      if (rawWords.length === 1) return normalizePersonText(rawWords[0]);
+
+      let splitIdx = 0;
+      while (
+        splitIdx < rawWords.length &&
+        /[A-ZÀ-ÖØ-Þ]/.test(rawWords[splitIdx]) &&
+        rawWords[splitIdx] === rawWords[splitIdx].toUpperCase()
+      ) {
+        splitIdx++;
+      }
+      if (splitIdx > 0 && splitIdx < rawWords.length) {
+        return normalizePersonText(rawWords.slice(splitIdx).join(" "));
+      }
+
+      const allNorm = rawWords.map(normalizePersonText).filter(Boolean);
+      if (allNorm.length >= 3 && allNorm.slice(-2).join(" ") === "JEAN FABIEN") {
+        return "JEAN FABIEN";
+      }
+      return allNorm[allNorm.length - 1] || "";
+    }
+
+    // Pré-remplit une seule fois les codes alarme uniquement sur les prénoms uniques sans doublon dans l'effectif
+    function applyInitialAlarmCodes(drivers) {
+      if (!Array.isArray(drivers) || !drivers.length) return false;
+      let hasSeededAny = false;
+
+      const meta = drivers.map(drv => {
+        const fullNorm = normalizePersonText(drv.nom);
+        return {
+          drv,
+          firstName: extractDriverFirstNameNorm(drv.nom),
+          tokens: fullNorm ? fullNorm.split(/\s+/) : []
+        };
+      });
+
+      const resolvedCodes = new Map();
+
+      INITIAL_SAFE_ALARM_CODES.forEach(rule => {
+        const directMatches = meta.filter(m => {
+          if (!rule.firstNames.includes(m.firstName)) return false;
+          if (Array.isArray(rule.requiredLastNames) && rule.requiredLastNames.length) {
+            return rule.requiredLastNames.some(ln => m.tokens.includes(ln));
+          }
+          return true;
+        });
+
+        // Ne touche à rien si le prénom n'existe pas (0) ou s'il existe en doublon (>= 2)
+        if (directMatches.length !== 1) return;
+
+        if (!rule.requiredLastNames) {
+          const anyTokenMatches = meta.filter(m =>
+            rule.firstNames.some(fn => {
+              const fnParts = fn.split(/\s+/);
+              return fnParts.every(part => m.tokens.includes(part));
+            })
+          );
+          if (anyTokenMatches.length !== 1) return;
+        }
+
+        resolvedCodes.set(directMatches[0].drv.id, rule.code);
+      });
+
+      drivers.forEach(drv => {
+        const rawOb = (drv.onboarding && typeof drv.onboarding === "object") ? drv.onboarding : {};
+        const alreadyInitialized =
+          typeof drv.alarmCode === "string" || typeof rawOb.alarmCode === "string";
+
+        if (!alreadyInitialized) {
+          const autoCode = resolvedCodes.get(drv.id) || "";
+          drv.alarmCode = autoCode;
+          drv.onboarding = {
+            ...normalizeDriverOnboarding(drv),
+            alarmCode: autoCode
+          };
+          hasSeededAny = true;
+        } else {
+          const existingCode = typeof drv.alarmCode === "string"
+            ? drv.alarmCode.trim()
+            : String(rawOb.alarmCode || "").trim();
+          drv.alarmCode = existingCode;
+          drv.onboarding = {
+            ...normalizeDriverOnboarding(drv),
+            alarmCode: existingCode
+          };
+        }
+      });
+
+      return hasSeededAny;
+    }
+
+    let state = {
+      drivers: [],
+      comments: [],
+      absences: [],
+      facilities: [],
+      facilityComments: [],
+      checklistItems: DEFAULT_ONBOARD_ITEMS.map(item => ({ ...item })),
+      selectedDriverId: "",
+      selectedFacilityId: "",
+      editingDriverId: null,
+      editingFacilityId: null,
+      showAddFacilityForm: false,
+      editingChecklistId: null,
+      driverFilter: "all",
+      facilityFilter: "all",
+      driverSubTab: "remarks",
+      commentFilter: "open",
+      facilityCommentFilter: "open",
+      facilityGlobalFeed: false,
+      absenceFilter: "all",
+      mainTab: "daily"
+    };
+
+    // Identifie si un enregistrement de la table drivers correspond à un établissement de soin
+    function isFacilityRecord(row) {
+      if (!row) return false;
+      if (row.contract === "__FACILITY__") return true;
+      if (String(row.id || "").startsWith("fac_")) return true;
+      return Boolean(row.onboarding && typeof row.onboarding === "object" && row.onboarding.isFacility);
+    }
+
+    // Encode une référence optionnelle (service / chauffeur) en tête du texte du problème
+    function packFacilityCommentText(ref, text) {
+      const cleanRef = String(ref || "").trim();
+      const cleanText = String(text || "").trim();
+      return cleanRef ? `[Réf : ${cleanRef}]\n${cleanText}` : cleanText;
+    }
+
+    // Extrait la référence optionnelle et le texte détaillé d'un problème établissement
+    function unpackFacilityCommentText(rawText) {
+      const str = String(rawText || "");
+      const match = str.match(/^\[Réf\s*:\s*([^\]]+)\]\n([\s\S]*)$/);
+      if (match) {
+        return { ref: match[1].trim(), text: match[2].trim() };
+      }
+      return { ref: "", text: str };
     }
 
     // Retourne la liste normalisée des étapes de checklist d'intégration actives
@@ -1148,9 +1639,12 @@
         ["NN", "Ninou'nou — Garde d'enfant à domicile", "AMB / AUX", "CDI"]
       ];
 
-      return seed.map(([alias, nom, role, contract], idx) => {
+      const list = seed.map(([alias, nom, role, contract], idx) => {
         const isRecent = idx >= 40;
-        const doneDefault = !isRecent;
+        const items = {};
+        DEFAULT_ONBOARD_ITEMS.forEach(step => {
+          items[step.id] = !isRecent;
+        });
         return {
           id: "drv_" + (idx + 1),
           alias,
@@ -1159,21 +1653,16 @@
           contract,
           startDate: "2024-01-01",
           onboarding: {
-            items: {
-              cles: doneDefault,
-              alarme: doneDefault,
-              carburant: doneDefault,
-              tenue: doneDefault,
-              rh: doneDefault,
-              consignes: doneDefault
-            },
+            items,
             note: isRecent ? "Intégration & consignes à vérifier." : ""
           }
         };
       });
+      applyInitialAlarmCodes(list);
+      return list;
     }
 
-    // Génère un exemple de remarque initiale pour le démarrage
+    // Génère un exemple initial de remarque
     function buildDefaultComments() {
       const today = new Date().toISOString().slice(0, 10);
       return [
@@ -1188,67 +1677,49 @@
       ];
     }
 
-    // Génère une structure d'absences initiale vide
+    // Génère la liste initiale des absences (vide par défaut)
     function buildDefaultAbsences() {
       return [];
     }
 
-    let state = {
-      drivers: [],
-      comments: [],
-      absences: [],
-      checklistItems: DEFAULT_ONBOARD_ITEMS.map(item => ({ ...item })),
-      editingChecklistId: null,
-      selectedDriverId: "",
-      editingDriverId: null,
-      driverFilter: "all",
-      driverSubTab: "remarks",
-      commentFilter: "open",
-      absenceFilter: "all",
-      mainTab: "daily"
-    };
+    // Normalise les anciens libellés de catégories de remarques
+    function normalizeRemarkCategory(cat) {
+      const raw = String(cat || "").trim();
+      if (raw === "Comportement / Suivi") return "Comportement";
+      if (raw === "Accrochage / Incident") return "Accrochage";
+      return raw || "Doléance";
+    }
 
-    // Détermine si un poste / diplôme correspond à la catégorie Bureau
+    // Détermine si un poste correspond au pôle Bureau
     function isBureauRole(role) {
       const norm = String(role || "").trim().toUpperCase().replace(/\s+/g, " ");
-      return norm === "BUREAU" || norm.includes("BUREAU") || norm.includes("ADMIN") || norm.includes("RÉGULATION") || norm.includes("REGULATION");
+      if (!norm) return false;
+      return norm.includes("BUREAU") || norm.includes("ADMIN") || norm.includes("SECRE") || norm.includes("REGUL");
     }
 
-    // Détermine si un poste / diplôme correspond à la catégorie VSL
+    // Détermine si un poste correspond au pôle VSL
     function isVslRole(role) {
       const norm = String(role || "").trim().toUpperCase().replace(/\s+/g, " ");
-      return norm === "VSL" || norm.startsWith("VSL ") || norm.endsWith(" VSL") || norm.includes(" VSL ");
+      if (!norm) return false;
+      return norm === "VSL" || norm.includes("VSL");
     }
 
-    // Détermine si un poste / diplôme correspond à la catégorie Ambulancier
+    // Détermine si un poste correspond au pôle Ambulancier (par défaut hors Taxi / VSL / Bureau)
     function isAmbulancierRole(role) {
       const norm = String(role || "").trim().toUpperCase().replace(/\s+/g, " ");
-      if (isBureauRole(norm) || isVslRole(norm)) return false;
       if (!norm) return true;
-      if (norm.includes("TAXI")) return false;
-      return ["AMBULANCIER", "DEA", "AUX", "AMB / AUX", "AMB"].includes(norm);
+      if (isBureauRole(norm) || isVslRole(norm) || norm.includes("TAXI")) return false;
+      return ["AMBULANCIER", "DEA", "AUX", "AMB / AUX", "AMB"].includes(norm) || norm.includes("AMB");
     }
 
-    // Retourne le libellé de catégorie normalisé ("Ambulancier", "Taxi", "VSL" ou "Bureau")
+    // Retourne la catégorie principale (Ambulancier, Taxi, VSL ou Bureau)
     function normalizeCategoryLabel(role) {
       if (isBureauRole(role)) return "Bureau";
       if (isVslRole(role)) return "VSL";
       return isAmbulancierRole(role) ? "Ambulancier" : "Taxi";
     }
 
-    // Normalise une catégorie de remarque pour unifier les libellés
-    function normalizeRemarkCategory(category) {
-      const raw = String(category || "").trim();
-      if (raw === "Comportement / Suivi" || raw.toLowerCase().startsWith("comportement")) {
-        return "Comportement";
-      }
-      if (raw === "Accrochage / Incident" || raw.toLowerCase().startsWith("accrochage")) {
-        return "Accrochage";
-      }
-      return raw || "Doléance";
-    }
-
-    // Charge l'état depuis localStorage ou initialise les données par défaut
+    // Charge les données depuis localStorage et normalise la structure
     function loadState() {
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -1256,49 +1727,475 @@
           state = {
             ...state,
             ...saved,
-            checklistItems: normalizeChecklistItems(saved.checklistItems),
-            editingChecklistId: null
+            comments: Array.isArray(saved.comments) ? saved.comments : [],
+            absences: Array.isArray(saved.absences) ? saved.absences : [],
+            facilities: Array.isArray(saved.facilities) ? saved.facilities : [],
+            facilityComments: Array.isArray(saved.facilityComments) ? saved.facilityComments : [],
+            checklistItems: normalizeChecklistItems(saved.checklistItems)
           };
-          state.drivers = state.drivers.map(d => ({
-            ...d,
-            onboarding: normalizeDriverOnboarding(d, state.checklistItems)
+          state.drivers = state.drivers.filter(d => !isFacilityRecord(d)).map(d => {
+            const rawOb = (d && d.onboarding && typeof d.onboarding === "object") ? d.onboarding : {};
+            const hasSavedAlarm = typeof d.alarmCode === "string" || typeof rawOb.alarmCode === "string";
+            const savedAlarm = typeof d.alarmCode === "string"
+              ? d.alarmCode.trim()
+              : (typeof rawOb.alarmCode === "string" ? rawOb.alarmCode.trim() : undefined);
+            return {
+              ...d,
+              alarmCode: hasSavedAlarm ? savedAlarm : undefined,
+              onboarding: normalizeDriverOnboarding(d, state.checklistItems)
+            };
+          });
+          if (applyInitialAlarmCodes(state.drivers)) {
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {}
+          }
+          state.comments = state.comments.map(c => ({
+            ...c,
+            category: normalizeRemarkCategory(c.category)
           }));
-          if (Array.isArray(state.comments)) {
-            state.comments = state.comments.map(c => ({
-              ...c,
-              category: normalizeRemarkCategory(c.category)
-            }));
-          } else {
-            state.comments = [];
-          }
-          if (!Array.isArray(state.absences)) {
-            state.absences = buildDefaultAbsences();
-          }
           if (!state.selectedDriverId || !state.drivers.some(d => d.id === state.selectedDriverId)) {
-            state.selectedDriverId = state.drivers[0].id;
+            state.selectedDriverId = state.drivers[0] ? state.drivers[0].id : "";
+          }
+          if (!state.selectedFacilityId || !state.facilities.some(f => f.id === state.selectedFacilityId)) {
+            state.selectedFacilityId = state.facilities[0] ? state.facilities[0].id : "";
           }
           return;
         }
       } catch (e) {
-        // Repli silencieux sur les données par défaut si le stockage est indisponible
+        // Repli sur les données initiales en cas d'erreur de lecture locale
       }
       state.checklistItems = DEFAULT_ONBOARD_ITEMS.map(item => ({ ...item }));
-      state.drivers = buildDefaultDrivers().map(d => ({
-        ...d,
-        onboarding: normalizeDriverOnboarding(d, state.checklistItems)
-      }));
+      state.drivers = buildDefaultDrivers();
       state.comments = buildDefaultComments();
       state.absences = buildDefaultAbsences();
+      state.facilities = [];
+      state.facilityComments = [];
       state.selectedDriverId = state.drivers[0].id;
-      saveState();
+      state.selectedFacilityId = "";
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
     }
 
-    // Sauvegarde l'état courant dans localStorage
+    // Met à jour le badge d'état de synchronisation dans l'en-tête
+    function updateSyncBadge(label) {
+      const badge = document.getElementById("accessStatusBadge");
+      if (badge) badge.textContent = label;
+    }
+
+    let realtimeChannel = null;
+    let realtimeReloadTimer = null;
+    let syncPollTimer = null;
+    let isSyncInFlight = false;
+    let lastLocalMutationAt = 0;
+
+    // Vérifie si l'utilisateur est en train de saisir dans un champ protégé contre le rafraîchissement
+    function isUserTypingInChecklist() {
+      const active = document.activeElement;
+      if (!active) return false;
+      const protectedIds = new Set([
+        "newChecklistLabel",
+        "onboardAlarmCodeInput",
+        "editDrvNom",
+        "editDrvAlarmCode",
+        "newFacName",
+        "newFacCity",
+        "newFacPhone",
+        "newFacNote",
+        "editFacName",
+        "editFacCity",
+        "editFacPhone",
+        "editFacNote",
+        "facCmtRef",
+        "facCmtText",
+        "facilitySearchInput"
+      ]);
+      if (protectedIds.has(active.id)) {
+        return true;
+      }
+      if (typeof active.id === "string" && active.id.startsWith("editChecklistInput_")) return true;
+      return false;
+    }
+
+    // Déclenche un rechargement léger depuis Supabase lorsqu'un autre appareil modifie une table
+    function scheduleRealtimeRefresh() {
+      if (!sbClient) return;
+      if (state.editingChecklistId || state.editingDriverId || state.editingFacilityId || state.showAddFacilityForm) return;
+      if (isUserTypingInChecklist()) return;
+      if (Date.now() - lastLocalMutationAt < 1800) return;
+      clearTimeout(realtimeReloadTimer);
+      realtimeReloadTimer = setTimeout(() => {
+        loadRemoteOrLocalState({ fromRealtime: true });
+      }, 350);
+    }
+
+    // Active l'écoute Realtime (si supportée) et un rafraîchissement périodique discret
+    function subscribeToSupabaseRealtime() {
+      if (!sbClient) return;
+
+      if (!syncPollTimer) {
+        syncPollTimer = setInterval(() => {
+          if (!document.hidden) {
+            scheduleRealtimeRefresh();
+          }
+        }, 20000);
+      }
+
+      if (realtimeChannel) return;
+      try {
+        const ch = typeof sbClient.channel === "function"
+          ? sbClient.channel("payan-live-sync")
+          : null;
+        if (ch && typeof ch.on === "function" && typeof ch.subscribe === "function") {
+          realtimeChannel = ch
+            .on("postgres_changes", { event: "*", schema: "public", table: "drivers" }, () => scheduleRealtimeRefresh())
+            .on("postgres_changes", { event: "*", schema: "public", table: "comments" }, () => scheduleRealtimeRefresh())
+            .on("postgres_changes", { event: "*", schema: "public", table: "absences" }, () => scheduleRealtimeRefresh())
+            .on("postgres_changes", { event: "*", schema: "public", table: "onboarding_checklist" }, () => scheduleRealtimeRefresh())
+            .subscribe(status => {
+              if (status === "SUBSCRIBED") {
+                updateSyncBadge("SUPABASE LIVE");
+              }
+            });
+        } else {
+          updateSyncBadge("SUPABASE OK");
+        }
+      } catch (err) {
+        console.error("Abonnement Realtime impossible :", err);
+        updateSyncBadge("SUPABASE OK");
+      }
+    }
+
+    // Force une synchronisation immédiate depuis le bouton Synchro de l'en-tête
+    async function manualSyncNow() {
+      if (!sbClient) {
+        toast("Mode local uniquement");
+        return;
+      }
+      updateSyncBadge("SYNCHRO...");
+      try {
+        await loadRemoteOrLocalState({ forceReload: true });
+        toast("Données synchronisées");
+      } catch (err) {
+        console.error("Erreur synchro manuelle :", err);
+        updateSyncBadge("ERREUR CLOUD");
+        toast("Erreur de synchronisation");
+      }
+    }
+
+    // Synchronise l'état local (salariés, remarques, absences, checklist et établissements) vers Supabase
+    async function syncToSupabase() {
+      if (!sbClient) return;
+      const steps = getChecklistItems();
+      const checklistRows = steps.map((item, idx) => ({
+        id: item.id,
+        label: item.label,
+        position: idx
+      }));
+
+      const driverRows = [
+        ...state.drivers.map(d => ({
+          id: d.id,
+          alias: d.alias || "",
+          nom: d.nom,
+          role: d.role || "Ambulancier",
+          contract: d.contract || "CDI",
+          start_date: d.startDate || null,
+          onboarding: normalizeDriverOnboarding(d, steps)
+        })),
+        ...(state.facilities || []).map(f => ({
+          id: f.id,
+          alias: f.city || "",
+          nom: f.nom,
+          role: f.type || "EHPAD",
+          contract: "__FACILITY__",
+          start_date: null,
+          onboarding: {
+            isFacility: true,
+            type: f.type || "EHPAD",
+            city: f.city || "",
+            phone: f.phone || "",
+            note: f.note || ""
+          }
+        }))
+      ];
+
+      const validDriverIds = new Set(driverRows.map(d => d.id));
+
+      const commentRows = [
+        ...state.comments
+          .filter(c => validDriverIds.has(c.driverId))
+          .map(c => ({
+            id: c.id,
+            driver_id: c.driverId,
+            category: normalizeRemarkCategory(c.category),
+            date: c.date,
+            text: c.text,
+            resolved: Boolean(c.resolved)
+          })),
+        ...(state.facilityComments || [])
+          .filter(fc => validDriverIds.has(fc.facilityId))
+          .map(fc => ({
+            id: fc.id,
+            driver_id: fc.facilityId,
+            category: fc.category || "Papiers / Bon de transport",
+            date: fc.date,
+            text: packFacilityCommentText(fc.ref, fc.text),
+            resolved: Boolean(fc.resolved)
+          }))
+      ];
+
+      const absenceRows = state.absences
+        .filter(a => validDriverIds.has(a.driverId))
+        .map(a => ({
+          id: a.id,
+          driver_id: a.driverId,
+          reason: a.reason || "Maladie / Arrêt",
+          justified: Boolean(a.justified),
+          start_date: a.startDate,
+          end_date: a.endDate,
+          note: a.note || "",
+          closed: Boolean(a.closed)
+        }));
+
+      const [existingChk, existingDrv, existingCmt, existingAbs] = await Promise.all([
+        sbClient.from("onboarding_checklist").select("id"),
+        sbClient.from("drivers").select("id"),
+        sbClient.from("comments").select("id"),
+        sbClient.from("absences").select("id")
+      ]);
+
+      const activeChkIds = new Set(checklistRows.map(r => r.id));
+      const activeDrvIds = new Set(driverRows.map(r => r.id));
+      const activeCmtIds = new Set(commentRows.map(r => r.id));
+      const activeAbsIds = new Set(absenceRows.map(r => r.id));
+
+      const deletedChkIds = (existingChk.data || []).map(r => r.id).filter(id => !activeChkIds.has(id));
+      const deletedDrvIds = (existingDrv.data || []).map(r => r.id).filter(id => !activeDrvIds.has(id));
+      const deletedCmtIds = (existingCmt.data || []).map(r => r.id).filter(id => !activeCmtIds.has(id));
+      const deletedAbsIds = (existingAbs.data || []).map(r => r.id).filter(id => !activeAbsIds.has(id));
+
+      if (deletedCmtIds.length) {
+        const res = await sbClient.from("comments").delete().in("id", deletedCmtIds);
+        if (res && res.error) throw res.error;
+      }
+      if (deletedAbsIds.length) {
+        const res = await sbClient.from("absences").delete().in("id", deletedAbsIds);
+        if (res && res.error) throw res.error;
+      }
+      if (deletedDrvIds.length) {
+        const res = await sbClient.from("drivers").delete().in("id", deletedDrvIds);
+        if (res && res.error) throw res.error;
+      }
+      if (deletedChkIds.length) {
+        const res = await sbClient.from("onboarding_checklist").delete().in("id", deletedChkIds);
+        if (res && res.error) throw res.error;
+      }
+
+      if (checklistRows.length) {
+        const res = await sbClient.from("onboarding_checklist").upsert(checklistRows, { onConflict: "id" });
+        if (res && res.error) throw res.error;
+      }
+      if (driverRows.length) {
+        const res = await sbClient.from("drivers").upsert(driverRows, { onConflict: "id" });
+        if (res && res.error) throw res.error;
+      }
+      if (commentRows.length) {
+        const res = await sbClient.from("comments").upsert(commentRows, { onConflict: "id" });
+        if (res && res.error) throw res.error;
+      }
+      if (absenceRows.length) {
+        const res = await sbClient.from("absences").upsert(absenceRows, { onConflict: "id" });
+        if (res && res.error) throw res.error;
+      }
+
+      updateSyncBadge(realtimeChannel ? "SUPABASE LIVE" : "SUPABASE OK");
+    }
+
+    // Charge les données depuis Supabase si disponible, avec repli sur localStorage
+    async function loadRemoteOrLocalState(options = {}) {
+      const fromRealtime = Boolean(options && options.fromRealtime);
+      const forceReload = Boolean(options && options.forceReload);
+      if (!fromRealtime) {
+        loadState();
+        updateSyncBadge(sbClient ? "CLOUD ACTIF" : "LOCAL SEUL");
+      }
+
+      if (!sbClient) return;
+      if (isSyncInFlight && !forceReload) return;
+      isSyncInFlight = true;
+
+      try {
+        const [drvRes, cmtRes, absRes, chkRes] = await Promise.all([
+          sbClient.from("drivers").select("*").order("created_at", { ascending: true }),
+          sbClient.from("comments").select("*").order("created_at", { ascending: false }),
+          sbClient.from("absences").select("*").order("created_at", { ascending: false }),
+          sbClient.from("onboarding_checklist").select("*").order("position", { ascending: true })
+        ]);
+
+        const firstError = drvRes.error || cmtRes.error || absRes.error || chkRes.error;
+        if (firstError) {
+          console.error("Erreur lecture Supabase :", firstError);
+          updateSyncBadge("REPLI LOCAL");
+          return;
+        }
+
+        if (fromRealtime && !forceReload && Date.now() - lastLocalMutationAt < 1200) {
+          return;
+        }
+        if (
+          fromRealtime &&
+          !forceReload &&
+          (state.editingChecklistId || state.editingDriverId || state.editingFacilityId || state.showAddFacilityForm || isUserTypingInChecklist())
+        ) {
+          return;
+        }
+
+        const hasCloudData =
+          (Array.isArray(drvRes.data) && drvRes.data.length > 0) ||
+          (Array.isArray(cmtRes.data) && cmtRes.data.length > 0) ||
+          (Array.isArray(absRes.data) && absRes.data.length > 0) ||
+          (Array.isArray(chkRes.data) && chkRes.data.length > 0);
+
+        if (hasCloudData) {
+          if (Array.isArray(chkRes.data) && chkRes.data.length > 0 && !state.editingChecklistId) {
+            state.checklistItems = normalizeChecklistItems(
+              chkRes.data.map(row => ({ id: row.id, label: row.label }))
+            );
+          }
+
+          let seededCloudAlarm = false;
+          const allDrvRows = Array.isArray(drvRes.data) ? drvRes.data : [];
+          const cloudDriverRows = allDrvRows.filter(row => !isFacilityRecord(row));
+          const cloudFacilityRows = allDrvRows.filter(row => isFacilityRecord(row));
+          const facilityIdSet = new Set(cloudFacilityRows.map(row => row.id));
+
+          if (cloudDriverRows.length > 0 && !state.editingDriverId) {
+            state.drivers = cloudDriverRows.map(row => {
+              const rawOb = (row.onboarding && typeof row.onboarding === "object") ? row.onboarding : {};
+              const hasCloudAlarm = typeof rawOb.alarmCode === "string";
+              const cloudAlarm = hasCloudAlarm ? rawOb.alarmCode.trim() : undefined;
+              return {
+                id: row.id,
+                alias: row.alias || "",
+                nom: row.nom,
+                role: row.role || "Ambulancier",
+                contract: row.contract || "CDI",
+                startDate: row.start_date || "",
+                alarmCode: cloudAlarm,
+                onboarding: normalizeDriverOnboarding(
+                  { alarmCode: cloudAlarm, onboarding: rawOb },
+                  state.checklistItems
+                )
+              };
+            });
+            seededCloudAlarm = applyInitialAlarmCodes(state.drivers);
+          }
+
+          if (!state.editingFacilityId) {
+            state.facilities = cloudFacilityRows.map(row => {
+              const rawOb = (row.onboarding && typeof row.onboarding === "object") ? row.onboarding : {};
+              return {
+                id: row.id,
+                nom: row.nom,
+                type: rawOb.type || row.role || "EHPAD",
+                city: rawOb.city || row.alias || "",
+                phone: rawOb.phone || "",
+                note: rawOb.note || ""
+              };
+            });
+          }
+
+          if (Array.isArray(cmtRes.data)) {
+            const isFacCmt = row =>
+              facilityIdSet.has(row.driver_id) ||
+              String(row.driver_id || "").startsWith("fac_") ||
+              String(row.id || "").startsWith("fcmt_");
+
+            state.comments = cmtRes.data
+              .filter(row => !isFacCmt(row))
+              .map(row => ({
+                id: row.id,
+                driverId: row.driver_id,
+                category: normalizeRemarkCategory(row.category),
+                date: row.date,
+                text: row.text,
+                resolved: Boolean(row.resolved)
+              }));
+
+            state.facilityComments = cmtRes.data
+              .filter(row => isFacCmt(row))
+              .map(row => {
+                const unpacked = unpackFacilityCommentText(row.text);
+                return {
+                  id: row.id,
+                  facilityId: row.driver_id,
+                  category: row.category || "Papiers / Bon de transport",
+                  date: row.date,
+                  ref: unpacked.ref,
+                  text: unpacked.text,
+                  resolved: Boolean(row.resolved)
+                };
+              });
+          }
+
+          if (Array.isArray(absRes.data)) {
+            state.absences = absRes.data.map(row => ({
+              id: row.id,
+              driverId: row.driver_id,
+              reason: row.reason || "Maladie / Arrêt",
+              justified: Boolean(row.justified),
+              startDate: row.start_date,
+              endDate: row.end_date,
+              note: row.note || "",
+              closed: Boolean(row.closed)
+            }));
+          }
+
+          if (!state.selectedDriverId || !state.drivers.some(d => d.id === state.selectedDriverId)) {
+            state.selectedDriverId = state.drivers[0] ? state.drivers[0].id : "";
+          }
+          if (!state.selectedFacilityId || !state.facilities.some(f => f.id === state.selectedFacilityId)) {
+            state.selectedFacilityId = state.facilities[0] ? state.facilities[0].id : "";
+          }
+
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (e) {}
+
+          if (seededCloudAlarm) {
+            await syncToSupabase();
+          }
+        } else if (!fromRealtime) {
+          await syncToSupabase();
+        }
+
+        subscribeToSupabaseRealtime();
+        updateSyncBadge(realtimeChannel ? "SUPABASE LIVE" : "SUPABASE OK");
+        renderAll();
+      } catch (err) {
+        console.error("Chargement Supabase impossible :", err);
+        updateSyncBadge("REPLI LOCAL");
+      } finally {
+        isSyncInFlight = false;
+      }
+    }
+
+    // Sauvegarde l'état courant dans localStorage et synchronise avec Supabase
     function saveState() {
+      lastLocalMutationAt = Date.now();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
         // Ignoré si le quota ou le contexte bloque l'écriture locale
+      }
+      if (sbClient) {
+        syncToSupabase().catch(err => {
+          console.error("Erreur synchro Supabase :", err);
+          updateSyncBadge("ERREUR CLOUD");
+          toast("Synchro Supabase impossible : " + (err && err.message ? err.message : "vérifiez vos règles RLS"));
+        });
       }
     }
 
@@ -1320,25 +2217,28 @@
       document.getElementById("driverSearchInput").value = "";
       saveState();
       renderAll();
-      toast("Liste des salariés réinitialisée");
     }
 
-    // Bascule entre les onglets principaux (Suivi Quotidien / Effectif / Intégration)
+    // Bascule entre les onglets principaux (Suivi Quotidien / Effectif / Intégration / Établissements)
     function switchMainTab(tab) {
-      const validTabs = ["daily", "roster", "onboard"];
+      const validTabs = ["daily", "roster", "onboard", "facility"];
       state.mainTab = validTabs.includes(tab) ? tab : "daily";
       saveState();
 
+      const isDaily = state.mainTab === "daily";
       const isRoster = state.mainTab === "roster";
       const isOnboard = state.mainTab === "onboard";
+      const isFacility = state.mainTab === "facility";
 
-      document.getElementById("dailySection").classList.toggle("hidden", isRoster || isOnboard);
+      document.getElementById("dailySection").classList.toggle("hidden", !isDaily);
       document.getElementById("rosterSection").classList.toggle("hidden", !isRoster);
       document.getElementById("onboardSection").classList.toggle("hidden", !isOnboard);
+      document.getElementById("facilitySection").classList.toggle("hidden", !isFacility);
 
-      document.getElementById("tabDailyBtn").classList.toggle("active", !isRoster && !isOnboard);
+      document.getElementById("tabDailyBtn").classList.toggle("active", isDaily);
       document.getElementById("tabRosterBtn").classList.toggle("active", isRoster);
       document.getElementById("tabOnboardBtn").classList.toggle("active", isOnboard);
+      document.getElementById("tabFacilityBtn").classList.toggle("active", isFacility);
 
       renderAll();
     }
@@ -1354,7 +2254,7 @@
       renderAll();
     }
 
-    // Applique un filtre sur la liste des salariés (Tous / Ambulancier / Taxi / Bureau / ⚠️)
+    // Applique un filtre sur la liste des salariés (Tous / Ambulancier / Taxi / VSL / Bureau / ⚠️)
     function setDriverFilter(filter, btnEl) {
       state.driverFilter = filter || "all";
       document.querySelectorAll("#dailySection .filter-chips .chip").forEach(c => c.classList.remove("active"));
@@ -1376,7 +2276,7 @@
       renderDriverRoster();
     }
 
-    // Génère le badge visuel de rôle / catégorie (Ambulancier en bleu, Taxi en rouge, VSL en cyan, Bureau en ambre/jaune)
+    // Génère le badge visuel de rôle / catégorie (Ambulancier en bleu, Taxi en rouge, VSL en cyan, Bureau en jaune/ambre)
     function roleBadge(role) {
       const r = String(role || "").trim();
       const rawUpper = r.toUpperCase();
@@ -1428,11 +2328,16 @@
         state.checklistItems.forEach(step => {
           nextItems[step.id] = Boolean(oldMap[step.id]);
         });
+        const existingAlarm = typeof d.alarmCode === "string"
+          ? d.alarmCode
+          : (d.onboarding && typeof d.onboarding.alarmCode === "string" ? d.onboarding.alarmCode : "");
         return {
           ...d,
+          alarmCode: existingAlarm,
           onboarding: {
             items: nextItems,
-            note: (d.onboarding && typeof d.onboarding.note === "string") ? d.onboarding.note : ""
+            note: (d.onboarding && typeof d.onboarding.note === "string") ? d.onboarding.note : "",
+            alarmCode: existingAlarm
           }
         };
       });
@@ -1677,7 +2582,7 @@
         if (state.driverFilter === "VSL" && catLbl !== "VSL") return false;
         if (state.driverFilter === "Bureau" && catLbl !== "Bureau") return false;
         if (q) {
-          const hay = `${d.nom} ${d.alias || ""} ${r} ${catLbl} ${d.contract || ""}`.toLowerCase();
+          const hay = `${d.nom} ${d.alias || ""} ${r} ${catLbl} ${d.contract || ""} ${d.alarmCode || ""}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -1698,6 +2603,7 @@
         if (openCount) statusParts.push(`⚠️ ${openCount} remarque(s)`);
         if (openAbs) statusParts.push(`🗓️ ${openAbs} absence(s)`);
         if (!statusParts.length) statusParts.push("✓ RAS");
+        if (d.alarmCode) statusParts.push(`🔐 ${d.alarmCode}`);
         return `
           <button type="button" class="driver-item ${isSel ? "selected" : ""}" onclick="selectDriver('${d.id}')">
             <div class="driver-item-top">
@@ -1728,6 +2634,7 @@
       const openDrvCmts = allDrvCmts.filter(c => !c.resolved);
       const countByCat = cat => openDrvCmts.filter(c => normalizeRemarkCategory(c.category) === cat).length;
       const ob = getOnboardProgress(drv);
+      const alarmLabel = drv.alarmCode ? `🔐 Code alarme : ${drv.alarmCode}` : "🔐 Code alarme : Non renseigné";
 
       box.innerHTML = `
         <div class="point-box">
@@ -1736,8 +2643,10 @@
               <h3>
                 ${drv.alias ? `<span class="badge b-cyan" style="margin-right:6px;">${esc(drv.alias)}</span>` : ""}${esc(drv.nom)}
               </h3>
-              <div class="point-meta">
-                ${roleBadge(drv.role)} • ${esc(drv.contract || "CDI")}${drv.startDate ? ` • Début contrat : <strong>${esc(fmtDate(drv.startDate))}</strong>` : ""} • Intégration : <strong>${ob.pct}%</strong>
+              <div class="point-meta" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:6px;">
+                ${roleBadge(drv.role)}
+                <span class="badge ${drv.alarmCode ? "b-neon" : "b-warn"}">${esc(alarmLabel)}</span>
+                <span>• ${esc(drv.contract || "CDI")}${drv.startDate ? ` • Début contrat : <strong>${esc(fmtDate(drv.startDate))}</strong>` : ""} • Intégration : <strong>${ob.pct}%</strong></span>
               </div>
             </div>
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
@@ -1763,7 +2672,6 @@
     // Ouvre ou ferme le panneau d'édition de la fiche salarié
     function toggleEditDriver(drvId) {
       state.editingDriverId = state.editingDriverId === drvId ? null : drvId;
-      saveState();
       renderDriverEditor();
       renderRosterManage();
     }
@@ -1788,7 +2696,12 @@
           <div class="grid-2">
             <div class="field">
               <label>Nom et prénom *</label>
-              <input type="text" id="editDrvNom" value="${esc(drv.nom)}" />
+              <input
+                type="text"
+                id="editDrvNom"
+                value="${esc(drv.nom)}"
+                onkeydown="event.stopPropagation(); if(event.key==='Enter'){ event.preventDefault(); saveEditedDriver('${drv.id}'); }"
+              />
             </div>
             <div class="field">
               <label>Catégorie</label>
@@ -1800,7 +2713,7 @@
               </select>
             </div>
           </div>
-          <div class="grid-2">
+          <div class="grid-3">
             <div class="field">
               <label>Contrat</label>
               <select id="editDrvContract">
@@ -1812,6 +2725,16 @@
             <div class="field">
               <label>Date de début de contrat</label>
               <input type="date" id="editDrvStart" value="${esc(drv.startDate || "")}" />
+            </div>
+            <div class="field">
+              <label>🔐 Code alarme</label>
+              <input
+                type="text"
+                id="editDrvAlarmCode"
+                placeholder="Ex: 4196"
+                value="${esc(drv.alarmCode || "")}"
+                onkeydown="event.stopPropagation(); if(event.key==='Enter'){ event.preventDefault(); saveEditedDriver('${drv.id}'); }"
+              />
             </div>
           </div>
           <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
@@ -1827,14 +2750,18 @@
     function saveEditedDriver(drvId) {
       const drv = state.drivers.find(d => d.id === drvId);
       if (!drv) return;
-      const nom = document.getElementById("editDrvNom").value.trim();
+      const nomInput = document.getElementById("editDrvNom");
+      const nom = nomInput ? nomInput.value.trim() : "";
       if (!nom) {
         toast("Le nom et prénom sont obligatoires");
+        if (nomInput) nomInput.focus();
         return;
       }
       const cat = document.getElementById("editDrvCat").value;
       const contract = document.getElementById("editDrvContract").value;
       const startDate = document.getElementById("editDrvStart").value || drv.startDate;
+      const alarmInput = document.getElementById("editDrvAlarmCode");
+      const alarmCode = alarmInput ? alarmInput.value.trim() : (drv.alarmCode || "");
 
       let finalRole = cat;
       if (cat === "Ambulancier") {
@@ -1851,6 +2778,10 @@
       drv.role = finalRole;
       drv.contract = contract;
       drv.startDate = startDate;
+      drv.alarmCode = alarmCode;
+      const ob = normalizeDriverOnboarding(drv);
+      ob.alarmCode = alarmCode;
+      drv.onboarding = ob;
       state.editingDriverId = null;
 
       saveState();
@@ -1948,9 +2879,9 @@
           <div class="cmt-top">
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
               <span class="badge b-cyan">${esc(normalizeRemarkCategory(c.category))}</span>
-              <span class="badge ${c.resolved ? "b-ok" : "b-open"}">${c.resolved ? "✓ Traité" : "⏳ Ouvert"}</span>
+              <span class="badge ${c.resolved ? "b-ok" : "b-open"}">${c.resolved ? "✓ Traitée" : "● Ouverte"}</span>
             </div>
-            <span style="font-size:11px; color:var(--muted); font-weight:800;">${esc(c.date)}</span>
+            <span style="font-size:11px; color:var(--muted); font-weight:800;">${esc(fmtDate(c.date))}</span>
           </div>
           <div class="cmt-text">${esc(c.text)}</div>
           <div class="cmt-foot">
@@ -1966,18 +2897,21 @@
       `).join("");
     }
 
-    // Coche ou décoche une étape d'intégration
+    // Coche ou décoche une étape d'intégration uniquement pour le chauffeur sélectionné
     function toggleOnboardStep(stepId) {
       const drv = state.drivers.find(d => d.id === state.selectedDriverId) || state.drivers[0];
       if (!drv) return;
       const ob = normalizeDriverOnboarding(drv);
       ob.items[stepId] = !ob.items[stepId];
-      drv.onboarding = ob;
+      drv.onboarding = {
+        ...ob,
+        items: { ...ob.items }
+      };
       saveState();
       renderAll();
     }
 
-    // Ajoute une nouvelle ligne à la checklist d'intégration
+    // Ajoute une nouvelle ligne à la structure de checklist (sans toucher aux coches existantes des chauffeurs)
     function addChecklistItem() {
       const input = document.getElementById("newChecklistLabel");
       if (!input) return;
@@ -1995,8 +2929,17 @@
       state.checklistItems = [...getChecklistItems(), newStep];
       state.drivers = state.drivers.map(d => {
         const ob = normalizeDriverOnboarding(d, state.checklistItems);
-        ob.items[newStep.id] = false;
-        return { ...d, onboarding: ob };
+        const nextItems = { ...ob.items };
+        if (typeof nextItems[newStep.id] !== "boolean") {
+          nextItems[newStep.id] = false;
+        }
+        return {
+          ...d,
+          onboarding: {
+            ...ob,
+            items: nextItems
+          }
+        };
       });
 
       input.value = "";
@@ -2012,7 +2955,8 @@
       const editInput = document.getElementById("editChecklistInput_" + stepId);
       if (editInput) {
         editInput.focus();
-        editInput.select();
+        const len = editInput.value.length;
+        try { editInput.setSelectionRange(len, len); } catch (e) {}
       }
     }
 
@@ -2022,7 +2966,7 @@
       renderOnboarding();
     }
 
-    // Valide la modification de l'intitulé d'une ligne de checklist
+    // Valide la modification de l'intitulé d'une ligne de checklist (préserve les coches de chaque chauffeur)
     function saveChecklistItemLabel(stepId) {
       const editInput = document.getElementById("editChecklistInput_" + stepId);
       if (!editInput) return;
@@ -2042,7 +2986,7 @@
       toast("Étape mise à jour");
     }
 
-    // Supprime une ligne de la checklist d'intégration
+    // Supprime uniquement la ligne de checklist ciblée sans réinitialiser les autres lignes ni les chauffeurs
     function deleteChecklistItem(stepId) {
       const steps = getChecklistItems();
       const target = steps.find(step => step.id === stepId);
@@ -2054,13 +2998,36 @@
       }
       state.drivers = state.drivers.map(d => {
         const ob = normalizeDriverOnboarding(d, state.checklistItems);
-        delete ob.items[stepId];
-        return { ...d, onboarding: ob };
+        const nextItems = { ...ob.items };
+        delete nextItems[stepId];
+        return {
+          ...d,
+          onboarding: {
+            ...ob,
+            items: nextItems
+          }
+        };
       });
 
       saveState();
       renderAll();
       toast("Étape supprimée : " + target.label);
+    }
+
+    // Enregistre le code alarme du salarié directement depuis l'onglet Intégration
+    function saveOnboardAlarmCode() {
+      const drv = state.drivers.find(d => d.id === state.selectedDriverId) || state.drivers[0];
+      const input = document.getElementById("onboardAlarmCodeInput");
+      if (!drv || !input) return;
+      const nextCode = input.value.trim();
+      drv.alarmCode = nextCode;
+      const ob = normalizeDriverOnboarding(drv);
+      ob.alarmCode = nextCode;
+      drv.onboarding = ob;
+      input.blur();
+      saveState();
+      renderAll();
+      toast(nextCode ? `Code alarme enregistré (${nextCode})` : "Code alarme effacé");
     }
 
     // Enregistre les notes d'intégration du salarié
@@ -2079,6 +3046,8 @@
       const alias = document.getElementById("newDrvAlias").value.trim().toUpperCase();
       const role = document.getElementById("newDrvRole").value;
       const startDate = document.getElementById("newDrvStart").value || new Date().toISOString().slice(0, 10);
+      const alarmInput = document.getElementById("newDrvAlarmCode");
+      const alarmCode = alarmInput ? alarmInput.value.trim() : "";
       if (!nom) {
         toast("Indiquez le nom et prénom");
         return;
@@ -2094,21 +3063,24 @@
         role,
         contract: "CDI",
         startDate,
+        alarmCode,
         onboarding: {
           items: initialItems,
-          note: ""
+          note: "",
+          alarmCode
         }
       };
       state.drivers.unshift(newDrv);
       state.selectedDriverId = newDrv.id;
       document.getElementById("newDrvName").value = "";
       document.getElementById("newDrvAlias").value = "";
+      if (alarmInput) alarmInput.value = "";
       saveState();
       renderAll();
       toast(nom + " ajouté à la liste");
     }
 
-    // Supprime un salarié et ses remarques associées
+    // Supprime un salarié et ses remarques / absences associées
     function deleteDriver(drvId) {
       if (!drvId) return;
       const target = state.drivers.find(d => d.id === drvId);
@@ -2133,7 +3105,7 @@
       const q = (document.getElementById("manageRosterSearch").value || "").trim().toLowerCase();
       const list = state.drivers.filter(d => {
         if (!q) return true;
-        return `${d.nom} ${d.alias || ""} ${d.role || ""}`.toLowerCase().includes(q);
+        return `${d.nom} ${d.alias || ""} ${d.role || ""} ${d.alarmCode || ""}`.toLowerCase().includes(q);
       });
       document.getElementById("manageRosterCount").textContent = String(list.length);
       const box = document.getElementById("rosterManageList");
@@ -2149,6 +3121,7 @@
             </div>
             <div style="margin-top:4px; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
               ${roleBadge(d.role)}
+              <span class="badge ${d.alarmCode ? "b-neon" : "b-warn"}">🔐 ${d.alarmCode ? esc(d.alarmCode) : "Sans code"}</span>
               <span style="font-size:11px; color:var(--muted); font-weight:700;">${esc(d.contract || "CDI")}</span>
               ${d.startDate ? `<span style="font-size:11px; color:var(--muted); font-weight:700;">• Début : ${esc(fmtDate(d.startDate))}</span>` : ""}
             </div>
@@ -2192,8 +3165,9 @@
           <div class="card-head">
             <div>
               <h2 class="card-title" style="margin-bottom:4px;">Checklist — ${esc(drv.nom)}</h2>
-              <div style="font-size:12px; color:var(--muted);">
-                ${drv.alias ? `Alias <strong>${esc(drv.alias)}</strong> • ` : ""}<strong>${esc(drv.role)}</strong> • ${esc(drv.contract || "CDI")} • <strong>${prog.done}/${prog.total}</strong> étapes validées (${prog.pct}%)
+              <div style="font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <span>${drv.alias ? `Alias <strong>${esc(drv.alias)}</strong> • ` : ""}<strong>${esc(drv.role)}</strong> • ${esc(drv.contract || "CDI")} • <strong>${prog.done}/${prog.total}</strong> étapes validées (${prog.pct}%)</span>
+                <span class="badge ${drv.alarmCode ? "b-neon" : "b-warn"}">🔐 Code alarme : ${drv.alarmCode ? esc(drv.alarmCode) : "Non renseigné"}</span>
               </div>
             </div>
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
@@ -2202,6 +3176,19 @@
                 🗑️ Supprimer
               </button>
             </div>
+          </div>
+
+          <div class="checklist-add-bar" style="background:var(--payan-cyan-tint); padding:10px 12px; border-radius:12px; border:1px solid var(--border);">
+            <input
+              type="text"
+              id="onboardAlarmCodeInput"
+              value="${esc(drv.alarmCode || "")}"
+              placeholder="🔐 Saisir ou modifier le code alarme de ${esc(drv.nom)} (ex: 4196)"
+              onkeydown="event.stopPropagation(); if(event.key==='Enter'){ event.preventDefault(); saveOnboardAlarmCode(); }"
+            />
+            <button type="button" class="btn btn-outline btn-sm" onclick="saveOnboardAlarmCode()">
+              💾 Enregistrer code alarme
+            </button>
           </div>
 
           <div class="checklist-add-bar">
@@ -2227,7 +3214,7 @@
                       type="text"
                       id="editChecklistInput_${esc(step.id)}"
                       value="${esc(step.label)}"
-                      onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveChecklistItemLabel('${step.id}'); } else if(event.key==='Escape'){ event.preventDefault(); cancelEditChecklistItem(); }"
+                      onkeydown="event.stopPropagation(); if(event.key==='Enter'){ event.preventDefault(); saveChecklistItemLabel('${step.id}'); } else if(event.key==='Escape'){ event.preventDefault(); cancelEditChecklistItem(); }"
                     />
                     <button type="button" class="btn btn-success btn-sm" onclick="saveChecklistItemLabel('${step.id}')">
                       ✓ Valider
@@ -2266,18 +3253,520 @@
       `;
     }
 
+    // ================= GESTION DES ÉTABLISSEMENTS DE SOIN =================
+
+    // Génère le badge visuel selon le type d'établissement (EHPAD, Clinique, Hôpital, SSR, Autre)
+    function facilityTypeBadge(type) {
+      const t = String(type || "EHPAD").trim();
+      if (t === "EHPAD") return `<span class="badge b-ehpad">🏡 EHPAD</span>`;
+      if (t === "Clinique") return `<span class="badge b-clinique">🏥 Clinique</span>`;
+      if (t === "Hôpital / CH") return `<span class="badge b-hopital">🏨 Hôpital / CH</span>`;
+      if (t === "Centre / SSR") return `<span class="badge b-ssr">♿ Centre / SSR</span>`;
+      return `<span class="badge b-bureau">🩺 ${esc(t)}</span>`;
+    }
+
+    // Affiche ou masque le formulaire d'ajout rapide d'établissement
+    function toggleAddFacilityBox(forceState) {
+      state.showAddFacilityForm = typeof forceState === "boolean" ? forceState : !state.showAddFacilityForm;
+      const box = document.getElementById("addFacilityBox");
+      if (box) {
+        box.classList.toggle("hidden", !state.showAddFacilityForm);
+        if (state.showAddFacilityForm) {
+          const inp = document.getElementById("newFacName");
+          if (inp) inp.focus();
+        }
+      }
+    }
+
+    // Sélectionne un établissement de soin actif
+    function selectFacility(facId) {
+      if (!facId) return;
+      if (state.selectedFacilityId !== facId) {
+        state.editingFacilityId = null;
+      }
+      state.selectedFacilityId = facId;
+      saveState();
+      renderAll();
+    }
+
+    // Change le filtre de type sur la liste des établissements
+    function setFacilityFilter(filter, btnEl) {
+      state.facilityFilter = filter || "all";
+      document.querySelectorAll("#facilitySection .workspace-grid > div:first-child .filter-chips .chip").forEach(c => c.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      saveState();
+      renderFacilityList();
+    }
+
+    // Ajoute un nouvel établissement de soin (EHPAD, clinique, hôpital...)
+    function addFacility() {
+      const nameEl = document.getElementById("newFacName");
+      const nom = nameEl ? nameEl.value.trim() : "";
+      if (!nom) {
+        toast("Indiquez le nom de l'établissement");
+        if (nameEl) nameEl.focus();
+        return;
+      }
+      const type = document.getElementById("newFacType").value || "EHPAD";
+      const city = document.getElementById("newFacCity").value.trim();
+      const phone = document.getElementById("newFacPhone").value.trim();
+      const note = document.getElementById("newFacNote").value.trim();
+
+      const newFac = {
+        id: "fac_" + Date.now(),
+        nom,
+        type,
+        city,
+        phone,
+        note
+      };
+
+      state.facilities.unshift(newFac);
+      state.selectedFacilityId = newFac.id;
+      state.showAddFacilityForm = false;
+
+      document.getElementById("newFacName").value = "";
+      document.getElementById("newFacCity").value = "";
+      document.getElementById("newFacPhone").value = "";
+      document.getElementById("newFacNote").value = "";
+
+      saveState();
+      renderAll();
+      toast("Établissement ajouté : " + nom);
+    }
+
+    // Ouvre ou ferme le panneau de modification de l'établissement sélectionné
+    function toggleEditFacility(facId) {
+      state.editingFacilityId = state.editingFacilityId === facId ? null : facId;
+      renderFacilityEditor();
+    }
+
+    // Enregistre les modifications de la fiche d'un établissement
+    function saveEditedFacility(facId) {
+      const fac = state.facilities.find(f => f.id === facId);
+      if (!fac) return;
+      const nameInput = document.getElementById("editFacName");
+      const nom = nameInput ? nameInput.value.trim() : "";
+      if (!nom) {
+        toast("Le nom de l'établissement est obligatoire");
+        if (nameInput) nameInput.focus();
+        return;
+      }
+      fac.nom = nom;
+      fac.type = document.getElementById("editFacType").value || "EHPAD";
+      fac.city = document.getElementById("editFacCity").value.trim();
+      fac.phone = document.getElementById("editFacPhone").value.trim();
+      fac.note = document.getElementById("editFacNote").value.trim();
+      state.editingFacilityId = null;
+
+      saveState();
+      renderAll();
+      toast("Établissement mis à jour : " + nom);
+    }
+
+    // Supprime un établissement et les problèmes qui lui sont rattachés
+    function deleteFacility(facId) {
+      const target = state.facilities.find(f => f.id === facId);
+      if (!target) return;
+      state.facilities = state.facilities.filter(f => f.id !== facId);
+      state.facilityComments = state.facilityComments.filter(fc => fc.facilityId !== facId);
+      if (state.editingFacilityId === facId) {
+        state.editingFacilityId = null;
+      }
+      if (state.selectedFacilityId === facId) {
+        state.selectedFacilityId = state.facilities[0] ? state.facilities[0].id : "";
+      }
+      saveState();
+      renderAll();
+      toast("Établissement supprimé : " + target.nom);
+    }
+
+    // Affiche le bandeau Top 5 des établissements ayant le plus de problèmes ouverts
+    function renderTopFacilityBanner() {
+      const box = document.getElementById("topFacilityIssuesBanner");
+      if (!box) return;
+
+      const ranked = state.facilities
+        .map(fac => {
+          const openList = state.facilityComments.filter(fc => fc.facilityId === fac.id && !fc.resolved);
+          const byCat = {
+            papiers: openList.filter(fc => fc.category === "Papiers / Bon de transport").length,
+            rdv: openList.filter(fc => fc.category === "Mauvais RDV / Horaire").length,
+            attente: openList.filter(fc => fc.category === "Attente / Patient non prêt").length,
+            autre: openList.filter(fc => !["Papiers / Bon de transport", "Mauvais RDV / Horaire", "Attente / Patient non prêt"].includes(fc.category)).length
+          };
+          return { fac, openCount: openList.length, byCat };
+        })
+        .filter(entry => entry.openCount > 0)
+        .sort((a, b) => b.openCount - a.openCount || a.fac.nom.localeCompare(b.fac.nom, "fr"))
+        .slice(0, 5);
+
+      if (!ranked.length) {
+        box.innerHTML = `<div class="empty">Aucun problème ouvert sur les établissements de soin.</div>`;
+        return;
+      }
+
+      box.innerHTML = `
+        <div class="top-open-grid">
+          ${ranked.map((entry, idx) => {
+            const { fac, openCount, byCat } = entry;
+            const isActive = fac.id === state.selectedFacilityId;
+            const tags = [];
+            if (byCat.papiers) tags.push(`<span class="top-open-tag">📄 ${byCat.papiers}</span>`);
+            if (byCat.rdv) tags.push(`<span class="top-open-tag">📅 ${byCat.rdv}</span>`);
+            if (byCat.attente) tags.push(`<span class="top-open-tag">⏳ ${byCat.attente}</span>`);
+            if (byCat.autre) tags.push(`<span class="top-open-tag">📌 ${byCat.autre}</span>`);
+
+            return `
+              <button type="button" class="top-open-card ${isActive ? "active" : ""}" onclick="selectFacility('${fac.id}')">
+                <div class="top-open-head">
+                  <span class="top-open-rank">#${idx + 1}</span>
+                  <span class="badge b-open">${openCount} en cours</span>
+                </div>
+                <div class="top-open-name">${esc(fac.nom)}${fac.city ? ` <span style="font-weight:700; color:var(--muted);">(${esc(fac.city)})</span>` : ""}</div>
+                <div class="top-open-breakdown">${tags.join("")}</div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    // Affiche la liste filtrable des établissements dans la colonne de gauche
+    function renderFacilityList() {
+      const countEl = document.getElementById("facilityCountLbl");
+      if (countEl) countEl.textContent = String(state.facilities.length);
+
+      const addBox = document.getElementById("addFacilityBox");
+      if (addBox) {
+        const shouldOpen = state.showAddFacilityForm || state.facilities.length === 0;
+        addBox.classList.toggle("hidden", !shouldOpen);
+      }
+
+      const searchEl = document.getElementById("facilitySearchInput");
+      const q = (searchEl ? searchEl.value : "").trim().toLowerCase();
+
+      const list = state.facilities.filter(f => {
+        const openCount = state.facilityComments.filter(fc => fc.facilityId === f.id && !fc.resolved).length;
+        if (state.facilityFilter === "alerts" && openCount === 0) return false;
+        if (
+          state.facilityFilter !== "all" &&
+          state.facilityFilter !== "alerts" &&
+          f.type !== state.facilityFilter
+        ) {
+          return false;
+        }
+        if (q) {
+          const hay = `${f.nom} ${f.type || ""} ${f.city || ""} ${f.phone || ""} ${f.note || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const box = document.getElementById("facilityRosterList");
+      if (!box) return;
+      if (!state.facilities.length) {
+        box.innerHTML = `<div class="empty">Ajoutez votre premier établissement ci-dessus (EHPAD, clinique, hôpital...).</div>`;
+        return;
+      }
+      if (!list.length) {
+        box.innerHTML = `<div class="empty">Aucun établissement sur ce filtre.</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(f => {
+        const openCount = state.facilityComments.filter(fc => fc.facilityId === f.id && !fc.resolved).length;
+        const isSel = f.id === state.selectedFacilityId;
+        return `
+          <button type="button" class="driver-item ${isSel ? "selected" : ""}" onclick="selectFacility('${f.id}')">
+            <div class="driver-item-top">
+              <span class="driver-item-name">${esc(f.nom)}</span>
+              ${facilityTypeBadge(f.type)}
+            </div>
+            <div class="driver-item-sub">
+              <span>${openCount ? `⚠️ ${openCount} problème(s) en cours` : "✓ RAS"}</span>
+              <span>${esc(f.city || "Secteur non précisé")}</span>
+            </div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    // Affiche la fiche synthèse de l'établissement sélectionné et ses compteurs par type de problème
+    function renderFacilityPoint() {
+      const box = document.getElementById("facilityPointBox");
+      const formWrap = document.getElementById("facilityIssueFormWrap");
+      if (!box) return;
+
+      const fac = state.facilities.find(f => f.id === state.selectedFacilityId) || state.facilities[0];
+      if (!fac) {
+        box.innerHTML = `
+          <div class="empty" style="padding:28px 14px;">
+            🏥 Créez d'abord un établissement dans la colonne de gauche (ex: <strong>EHPAD</strong> ou <strong>Clinique</strong>) pour y enregistrer vos problèmes de bons de transport, d'horaires de RDV ou d'attente.
+          </div>
+        `;
+        if (formWrap) formWrap.classList.add("hidden");
+        return;
+      }
+
+      if (state.selectedFacilityId !== fac.id) {
+        state.selectedFacilityId = fac.id;
+      }
+      if (formWrap) formWrap.classList.remove("hidden");
+
+      const openIssues = state.facilityComments.filter(fc => fc.facilityId === fac.id && !fc.resolved);
+      const countCat = cat => openIssues.filter(fc => fc.category === cat).length;
+      const countOther = openIssues.filter(fc =>
+        !["Papiers / Bon de transport", "Mauvais RDV / Horaire", "Attente / Patient non prêt"].includes(fc.category)
+      ).length;
+
+      box.innerHTML = `
+        <div class="point-box">
+          <div class="point-header">
+            <div>
+              <h3>${esc(fac.nom)}</h3>
+              <div class="point-meta" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:6px;">
+                ${facilityTypeBadge(fac.type)}
+                ${fac.city ? `<span class="badge b-cyan">📍 ${esc(fac.city)}</span>` : ""}
+                ${fac.phone ? `<span class="badge b-neon">📞 ${esc(fac.phone)}</span>` : ""}
+              </div>
+              ${fac.note ? `<div style="margin-top:8px; font-size:12px; font-weight:700; color:var(--payan-navy); background:#FFFFFF; border:1px solid var(--border); padding:7px 10px; border-radius:9px;">📌 Consigne : ${esc(fac.note)}</div>` : ""}
+            </div>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <span class="badge ${openIssues.length ? "b-open" : "b-ok"}">
+                ${openIssues.length ? `${openIssues.length} problème(s) en cours` : "✓ Aucun problème ouvert"}
+              </span>
+              <button type="button" class="btn btn-outline btn-sm" onclick="toggleEditFacility('${fac.id}')">
+                ✏️ Modifier
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="deleteFacility('${fac.id}')">
+                🗑️
+              </button>
+            </div>
+          </div>
+
+          <div class="cat-mini-grid">
+            <div class="cat-mini">📄 Papiers / Bons<strong>${countCat("Papiers / Bon de transport")}</strong></div>
+            <div class="cat-mini">📅 Mauvais RDV<strong>${countCat("Mauvais RDV / Horaire")}</strong></div>
+            <div class="cat-mini">⏳ Attente / Prêt<strong>${countCat("Attente / Patient non prêt")}</strong></div>
+            <div class="cat-mini">📌 Accueil / Litige<strong>${countOther}</strong></div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Rend le formulaire de modification de la fiche d'un établissement
+    function renderFacilityEditor() {
+      const box = document.getElementById("facilityEditorBox");
+      if (!box) return;
+      const fac = state.facilities.find(f => f.id === state.editingFacilityId);
+      if (!fac) {
+        box.innerHTML = "";
+        return;
+      }
+
+      const types = ["EHPAD", "Clinique", "Hôpital / CH", "Centre / SSR", "Cabinet / Autre"];
+      box.innerHTML = `
+        <div class="edit-box">
+          <div class="card-head" style="margin-bottom:8px;">
+            <strong style="font-size:13px; color:var(--payan-navy);">✏️ Modifier l'établissement — ${esc(fac.nom)}</strong>
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleEditFacility(null)">✕ Fermer</button>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Nom de l'établissement *</label>
+              <input
+                type="text"
+                id="editFacName"
+                value="${esc(fac.nom)}"
+                onkeydown="event.stopPropagation(); if(event.key==='Enter'){ event.preventDefault(); saveEditedFacility('${fac.id}'); }"
+              />
+            </div>
+            <div class="field">
+              <label>Type</label>
+              <select id="editFacType">
+                ${types.map(t => `<option value="${esc(t)}" ${fac.type === t ? "selected" : ""}>${esc(t)}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Ville / Secteur</label>
+              <input type="text" id="editFacCity" value="${esc(fac.city || "")}" onkeydown="event.stopPropagation();" />
+            </div>
+            <div class="field">
+              <label>Téléphone / Contact</label>
+              <input type="text" id="editFacPhone" value="${esc(fac.phone || "")}" onkeydown="event.stopPropagation();" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Consigne permanente / Accès</label>
+            <input type="text" id="editFacNote" value="${esc(fac.note || "")}" onkeydown="event.stopPropagation();" />
+          </div>
+          <button type="button" class="btn btn-primary" style="width:100%;" onclick="saveEditedFacility('${fac.id}')">
+            💾 Enregistrer l'établissement
+          </button>
+        </div>
+      `;
+    }
+
+    // Ajoute un problème / incident rattaché à l'établissement sélectionné
+    function addFacilityComment() {
+      const fac = state.facilities.find(f => f.id === state.selectedFacilityId) || state.facilities[0];
+      if (!fac) {
+        toast("Créez ou sélectionnez d'abord un établissement");
+        return;
+      }
+      const category = document.getElementById("facCmtCategory").value || "Papiers / Bon de transport";
+      const date = document.getElementById("facCmtDate").value || new Date().toISOString().slice(0, 10);
+      const ref = document.getElementById("facCmtRef").value.trim();
+      const text = document.getElementById("facCmtText").value.trim();
+
+      if (!text) {
+        toast("Décrivez le problème rencontré");
+        document.getElementById("facCmtText").focus();
+        return;
+      }
+
+      state.facilityComments.unshift({
+        id: "fcmt_" + Date.now(),
+        facilityId: fac.id,
+        category,
+        date,
+        ref,
+        text,
+        resolved: false
+      });
+
+      document.getElementById("facCmtRef").value = "";
+      document.getElementById("facCmtText").value = "";
+      saveState();
+      renderAll();
+      toast("Problème enregistré sur " + fac.nom);
+    }
+
+    // Change le filtre d'état des problèmes d'établissements (En cours / Traités / Tous)
+    function setFacilityCommentFilter(filter, btnEl) {
+      state.facilityCommentFilter = filter || "open";
+      document.querySelectorAll("#facCmtOpenBtn, #facCmtResolvedBtn, #facCmtAllBtn").forEach(c => c.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      saveState();
+      renderFacilityComments();
+    }
+
+    // Bascule entre l'historique de l'établissement sélectionné et la vue globale tous établissements
+    function toggleFacilityGlobalFeed() {
+      state.facilityGlobalFeed = !state.facilityGlobalFeed;
+      const btn = document.getElementById("facCmtGlobalBtn");
+      if (btn) btn.classList.toggle("active", state.facilityGlobalFeed);
+      saveState();
+      renderFacilityComments();
+    }
+
+    // Marque un problème établissement comme traité ou le réouvre
+    function toggleFacilityCommentResolved(cmtId) {
+      const item = state.facilityComments.find(fc => fc.id === cmtId);
+      if (!item) return;
+      item.resolved = !item.resolved;
+      saveState();
+      renderAll();
+      toast(item.resolved ? "Problème marqué traité" : "Problème réouvert");
+    }
+
+    // Supprime un problème établissement
+    function deleteFacilityComment(cmtId) {
+      state.facilityComments = state.facilityComments.filter(fc => fc.id !== cmtId);
+      saveState();
+      renderAll();
+      toast("Problème supprimé");
+    }
+
+    // Affiche l'historique des problèmes de l'établissement actif (ou de tous les établissements)
+    function renderFacilityComments() {
+      const box = document.getElementById("facilityCommentsFeed");
+      if (!box) return;
+
+      const globalBtn = document.getElementById("facCmtGlobalBtn");
+      if (globalBtn) globalBtn.classList.toggle("active", Boolean(state.facilityGlobalFeed));
+
+      const activeFac = state.facilities.find(f => f.id === state.selectedFacilityId) || state.facilities[0];
+      if (!activeFac && !state.facilityGlobalFeed) {
+        box.innerHTML = `<div class="empty">Aucun établissement sélectionné.</div>`;
+        return;
+      }
+
+      const facMap = new Map(state.facilities.map(f => [f.id, f]));
+
+      const list = state.facilityComments.filter(fc => {
+        if (!state.facilityGlobalFeed && activeFac && fc.facilityId !== activeFac.id) return false;
+        if (state.facilityCommentFilter === "open" && fc.resolved) return false;
+        if (state.facilityCommentFilter === "resolved" && !fc.resolved) return false;
+        return true;
+      });
+
+      if (!list.length) {
+        const scopeLbl = state.facilityGlobalFeed
+          ? "sur l'ensemble des établissements"
+          : `pour ${activeFac ? esc(activeFac.nom) : "cet établissement"}`;
+        box.innerHTML = `<div class="empty">Aucun problème dans ce filtre ${scopeLbl}.</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(fc => {
+        const ownerFac = facMap.get(fc.facilityId);
+        const ownerName = ownerFac ? `${ownerFac.nom}${ownerFac.city ? ` (${ownerFac.city})` : ""}` : "Établissement";
+        return `
+          <div class="cmt-card ${fc.resolved ? "resolved" : "open"}">
+            <div class="cmt-top">
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                ${state.facilityGlobalFeed && ownerFac ? `<span class="badge b-neon">${esc(ownerFac.nom)}</span>` : ""}
+                <span class="badge b-cyan">${esc(fc.category)}</span>
+                ${fc.ref ? `<span class="badge b-warn">🔎 ${esc(fc.ref)}</span>` : ""}
+                <span class="badge ${fc.resolved ? "b-ok" : "b-open"}">${fc.resolved ? "✓ Traité" : "● En cours"}</span>
+              </div>
+              <span style="font-size:11px; color:var(--muted); font-weight:800;">${esc(fmtDate(fc.date))}</span>
+            </div>
+            <div class="cmt-text">${esc(fc.text)}</div>
+            <div class="cmt-foot">
+              <span>🏥 ${esc(ownerName)}</span>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="toggleFacilityCommentResolved('${fc.id}')">
+                  ${fc.resolved ? "↩ Rouvrir" : "✓ Marquer traité"}
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="deleteFacilityComment('${fc.id}')">🗑️</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
     // Rafraîchit l'ensemble des composants de l'interface
     function renderAll() {
+      if (isUserTypingInChecklist() && (state.mainTab === "onboard" || state.mainTab === "facility")) {
+        return;
+      }
       renderTopOpenRemarksBanner();
       renderDriverRoster();
       renderRosterManage();
       renderDriverPoint();
-      renderDriverEditor();
+      if (!state.editingDriverId) {
+        renderDriverEditor();
+      }
       renderDriverSubTabs();
       renderComments();
       renderAbsences();
       syncOnboardSelect();
-      renderOnboarding();
+      if (!state.editingChecklistId) {
+        renderOnboarding();
+      }
+      renderTopFacilityBanner();
+      renderFacilityList();
+      renderFacilityPoint();
+      if (!state.editingFacilityId) {
+        renderFacilityEditor();
+      }
+      renderFacilityComments();
     }
 
     // Échappe les caractères spéciaux HTML pour éviter l'injection
@@ -2298,13 +3787,27 @@
     }
 
     const initialToday = new Date().toISOString().slice(0, 10);
-    loadState();
-    document.getElementById("newDrvStart").value = initialToday;
-    document.getElementById("cmtDate").value = initialToday;
-    document.getElementById("absStartDate").value = initialToday;
-    document.getElementById("absEndDate").value = initialToday;
-    syncAbsEndDateMin();
-    switchMainTab(state.mainTab || "daily");
+    loadRemoteOrLocalState().then(() => {
+      document.getElementById("newDrvStart").value = initialToday;
+      document.getElementById("cmtDate").value = initialToday;
+      document.getElementById("facCmtDate").value = initialToday;
+      document.getElementById("absStartDate").value = initialToday;
+      document.getElementById("absEndDate").value = initialToday;
+      syncAbsEndDateMin();
+      switchMainTab(state.mainTab || "daily");
+    });
+
+    // Rafraîchit les données dès qu'on revient sur l'onglet ou l'application sur téléphone/PC
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && sbClient) {
+        scheduleRealtimeRefresh();
+      }
+    });
+    window.addEventListener("focus", () => {
+      if (sbClient) {
+        scheduleRealtimeRefresh();
+      }
+    });
   </script>
 </body>
 </html>
